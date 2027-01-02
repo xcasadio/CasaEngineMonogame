@@ -24,25 +24,23 @@ public class ParticleEntityShiftTests
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = 10.0f,
             MaxParticles = 16,
         };
 
-        emitter.Emission.RateOverTime = 1.0f;
-        emitter.Initial.Lifetime = FloatRange.Constant(30.0f);
-        emitter.Initial.Speed = FloatRange.Constant(0.0f);
-        emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
-        emitter.Initial.Rotation = FloatRange.Constant(0.0f);
-        emitter.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        emitter.Initial.StartColor = ColorGradient.Constant(Color.White);
-        emitter.Simulation.SimulationSpace = space;
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
-        emitter.Simulation.Drag = 0.0f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        emitter.GetOrAddModule<RateModule>().Rate = 1.0f;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(30.0f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        emitter.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
+        emitter.SimulationSpace = space;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.White);
         asset.Emitters.Add(emitter);
         return asset;
     }

@@ -1,7 +1,7 @@
 # Particles
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; the colours of the demo and of the presets against `6f76fd28f`; the loop of a particle component against `3ecfed651` + this change (tests)
+> **Verified against:** `bbb01da66`; the colours of the demo and of the presets against `6f76fd28f`; the loop of a particle component against `3ecfed651` + this change (tests); the names of the modules, with the editor captures, against `94a190943` + this change
 > **Verification:** code, manual check missing
 > **Summary:** Run `ParticleSystemDemo` (a looping fire, spark bursts and smoke puffs) from a temporary copy of its output folder and read how it builds an effect in code; then, in the editor on a temporary copy of `SpriteCutsceneSample`, create a fire effect from a preset, change it, undo, save it and put it on an entity.
 > **Code:** `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, `CasaEngine.Demos/DemosGame.cs` (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `Projects/SpriteCutsceneSample`
@@ -65,11 +65,11 @@ cp -r Projects/SpriteCutsceneSample <copy>/
 
    The editor opens on `SpriteWorld`. Find its process id with `casa-editor targets`; every `casa-editor` call below takes `--pid <pid>`.
 8. In the Content Browser, right-click the `Particles` folder and choose **Create Particle Preset - Fire Loop**. The asset `FireLoop.particle` is created and opens in a tab. The rest of this tutorial names the asset `TutFire`, the name given by the remote replay: if you created it from the menu, read `FireLoop` wherever `TutFire` is written. Remote replay of this step: `casa-editor call particle.create '{"name":"TutFire","folder":"Particles","preset":"fire"}' --pid <pid>`, which answered the asset id and `Particles/TutFire.particle`, then `casa-editor call asset.open '{"asset":"Particles/TutFire.particle"}' --pid <pid>`, which opened the panel `TutFire`. A second `particle.create` with the same name was refused: `The asset catalog already has an asset named 'TutFire'.`
-9. Look at the tab: the **Frame effect** button and the preview, in the Inspector the metrics line and the group `1. Fire Loop`, and below the **Particle Timeline** with its [playback bar](../editor/timeline-playback.md). The preview pauses on the first visible particle, drawn with the fallback texture (the preset has none); **Play** in the bar runs the fire.
-10. In the group `1. Fire Loop`, set **Rate** to 40. The tab title becomes `TutFire *` and the status line `Modified`. Remote replay: `casa-editor call particle.set_property '{"asset":"Particles/TutFire.particle","property":"rate","value":40}' --pid <pid>`; `particle.get` then answered `rate: 40`.
+9. Look at the tab: the **Frame effect** button and the preview, in **System Overview** the emitter `1. Fire Loop` with its modules, in the Inspector the metrics line and, with nothing selected, the effect name, its seed and **Add Emitter**, and below the **Particle Timeline** with its [playback bar](../editor/timeline-playback.md). The preview pauses on the first visible particle, drawn with the fallback texture (the preset has none); **Play** in the bar runs the fire.
+10. In **System Overview**, select the module **Rate** of `1. Fire Loop`, then set **Rate** to 40 in the Inspector. The tab title becomes `TutFire *` and the status line `Modified`. Remote replay: `casa-editor call particle.set_property '{"asset":"Particles/TutFire.particle","property":"emitter0.modules[3].rate","value":40}' --pid <pid>` (`particle.get` gives the address of each module).
 11. Undo with `Edit > Undo` or `Ctrl+Z`: **Rate** goes back to 24. Redo with `Edit > Redo` or `Ctrl+Y`. Remote replay: `casa-editor call history.undo '{"context":"<asset id>"}' --pid <pid>` answered `Set Rate` and `particle.get` showed `rate: 24`; `history.redo` answered `Set Rate`.
-12. Change two more values: **Blend** to `Alpha`, and, in the **Size Curve** group, click **Fade Out**. Remote replay: `particle.set_property` with `emitter0.blend` = `Alpha`, and with `sizecurvepreset` = `FadeOut` (the saved size curve then held two keys, (0, 1) and (1, 0)).
-13. Save with `File > Save`, `Ctrl+S` or the **Save** button of the Inspector. The ` *` leaves the tab title. Remote replay: `casa-editor call particle.save '{"asset":"Particles/TutFire.particle"}' --pid <pid>` answered `{"saved": true}`, the panel list showed `TutFire` not modified, and the copy of the file held `"rate_over_time": 40.0` and `"blend_mode": "Alpha"`.
+12. Change two more values: select the module **Draw** and set **Blend Mode** to `Alpha`, then select the module **Size over Life** and click **Fade Out**. Remote replay: `particle.set_property` with the `blend_mode` of the draw module = `Alpha`, and with the `curve` of the size_over_life module = `FadeOut` (the saved size curve then held two keys, (0, 1) and (1, 0)).
+13. Save with `File > Save`, `Ctrl+S` or the **Save** button of the Inspector. The ` *` leaves the tab title. Remote replay: `casa-editor call particle.save '{"asset":"Particles/TutFire.particle"}' --pid <pid>` answered `{"saved": true}`, the panel list showed `TutFire` not modified, and the copy of the file held `"rate": 40.0` and `"blend_mode": "Alpha"`.
 14. Put the effect on an entity: first activate the **World Viewport** tab (while the `TutFire` tab is active, the **Hierarchy** panel lists the emitters, not the entities). Then drag `TutFire.particle` from the Content Browser onto the name of `orb-left` in the **Hierarchy** panel. The entity gets a component `Particle System`, as a child of its root component (a `Static Sprite`). Remote replay: `casa-editor call particle.drop '{"entity_id":"<id of orb-left>","asset":"Particles/TutFire.particle"}' --pid <pid>`; `entity.get` then listed the component `Particle System` with `ParticleEffectAssetId` equal to the id of the asset, `PlayOnStart` true, `Looping` true, `SimulateInEditor` true. `history.undo` (world, no context) answered `Add Particle System Component` and removed it. Both the drag and the drop were not replayed by mouse.
 15. Close the editor. The replay ended the process by its id. The copy is thrown away: the saved `TutFire.particle` is in the copy only.
 
@@ -77,7 +77,7 @@ What the replay did not see: the effect running in the world viewport. The world
 
 ## Editor actions
 
-The operations used, by their real labels, are described in [particles-editor.md](../editor/particles-editor.md): the folder menu **Create Particle Preset - Fire Loop**, the **Particle Inspector** with its **Save** and **Reload** buttons, the rows **Rate**, **Blend** and the **Size Curve** group with its **Fade Out** preset, `Edit > Undo`, `Edit > Redo`, `File > Save`, and the drag onto an entity in the **Hierarchy** panel (history entry **Add Particle System Component**).
+The operations used, by their real labels, are described in [particles-editor.md](../editor/particles-editor.md): the folder menu **Create Particle Preset - Fire Loop**, the **Particle Inspector** with its **Save** and **Reload** buttons, the modules **Rate**, **Draw** (row **Blend Mode**) and **Size over Life** with its **Fade Out** preset, `Edit > Undo`, `Edit > Redo`, `File > Save`, and the drag onto an entity in the **Hierarchy** panel (history entry **Add Particle System Component**).
 
 Remote commands used in place of clicks: `particle.create`, `asset.open`, `particle.get`, `particle.set_property`, `history.undo`, `history.redo`, `particle.save`, `particle.drop`, `entity.get`, `capture.window`. See [editor-remote-control.md](../editor/editor-remote-control.md).
 
@@ -120,10 +120,12 @@ var emitter = new ParticleEmitterDefinition
     MaxParticles = 96,
 };
 
-emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 28, CountMax = 40 });
-emitter.Shape.ShapeType = ParticleShapeType.Cone;
-emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+// The demo keeps a rate of 10 per second beside the burst; without this module the emitter only bursts.
+emitter.Modules.Add(new RateModule());
+emitter.Modules.Add(new BurstsModule { Bursts = { new ParticleBurst { Time = 0.0f, CountMin = 28, CountMax = 40 } } });
+emitter.Modules.Add(new ShapeModule { ShapeType = ParticleShapeType.Cone });
+emitter.SimulationSpace = ParticleSimulationSpace.World;
+emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
 ```
 
 The `SimulationSpace` line makes the sparks stay where they are born; without it the emitter is `Local` and its particles follow the entity.
@@ -145,7 +147,7 @@ At the end of part B: the file `Particles/TutFire.particle` of the copy holds th
 - Part A: compare the window with the picture above; the fire flickers, so its exact shape differs from one capture to the next.
 - Step 10: the tab title ends with ` *` and `particle.get` (or the Inspector) reads 40.
 - Step 11: after the undo, **Rate** reads 24 again.
-- Step 13: read the saved file: `jq '.emitters[0] | {rate: .emission.rate_over_time, blend: .renderer.blend_mode}' <copy>/SpriteCutsceneSample/Particles/TutFire.particle` gives `{"rate":40.0,"blend":"Alpha"}`.
+- Step 13: read the saved file: `jq '.emitters[0].modules | {rate: (.[] | select(.type == "rate") | .rate), blend: (.[] | select(.type == "draw") | .blend_mode)}' <copy>/SpriteCutsceneSample/Particles/TutFire.particle` gives `{"rate":40.0,"blend":"Alpha"}`.
 - Step 14: `casa-editor call entity.get '{"entity_id":"<id>"}' --pid <pid>` lists the component `Particle System`; `casa-editor call world.entities --pid <pid>` shows it with the placement `child`.
 
 ## Screenshots
@@ -153,7 +155,7 @@ At the end of part B: the file `Particles/TutFire.particle` of the copy holds th
 - `particles-demo.png`: the demo window after 1.5 s. Replaying the command of step 1 takes it again (the capture is made by the demo itself; the flame and the smoke differ slightly from one run to the next).
 - `particles-fire-preset-document.png`: the editor window after step 8. Replaying the row of [docs/images/README.md](../images/README.md) takes it again.
 
-Not taken, to do by hand: the effect running in the world viewport on an entity; the **Size Curve** and **Color Lifetime** editors in the Inspector.
+Not taken, to do by hand: the effect running in the world viewport on an entity; the curve editor of **Size over Life** and the gradient editor of **Color over Life** in the Inspector.
 
 ## Links
 

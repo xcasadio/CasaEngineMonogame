@@ -12,7 +12,7 @@ public class ParticleFlipbookTests
     [Fact]
     public void ResolveFlipbookFrame_UsesLifetimeCurveWhenFpsIsZero()
     {
-        var flipbook = new ParticleFlipbookModule
+        var flipbook = new FlipbookModule
         {
             Columns = 4,
             Rows = 2,
@@ -28,7 +28,7 @@ public class ParticleFlipbookTests
     [Fact]
     public void ResolveFlipbookFrame_UsesFpsAndWrapsFromRandomStartFrame()
     {
-        var flipbook = new ParticleFlipbookModule
+        var flipbook = new FlipbookModule
         {
             Columns = 2,
             Rows = 2,
@@ -45,10 +45,10 @@ public class ParticleFlipbookTests
     public void Update_AdvancesParticleFlipbookFrame()
     {
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Renderer.Flipbook.Columns = 4;
-        definition.Renderer.Flipbook.Rows = 1;
-        definition.Renderer.Flipbook.FrameCount = 4;
-        definition.Renderer.Flipbook.FramesPerSecond = 4.0f;
+        definition.GetOrAddModule<FlipbookModule>().Columns = 4;
+        definition.GetOrAddModule<FlipbookModule>().Rows = 1;
+        definition.GetOrAddModule<FlipbookModule>().FrameCount = 4;
+        definition.GetOrAddModule<FlipbookModule>().FramesPerSecond = 4.0f;
         var runtime = new ParticleEmitterRuntime(definition);
         runtime.Emit(1);
 
@@ -62,9 +62,9 @@ public class ParticleFlipbookTests
     {
         var asset = new ParticleEffectAsset();
         ParticleEmitterDefinition definition = CreateDefinition();
-        definition.Renderer.Flipbook.Columns = 3;
-        definition.Renderer.Flipbook.Rows = 2;
-        definition.Renderer.Flipbook.FrameCount = 6;
+        definition.GetOrAddModule<FlipbookModule>().Columns = 3;
+        definition.GetOrAddModule<FlipbookModule>().Rows = 2;
+        definition.GetOrAddModule<FlipbookModule>().FrameCount = 6;
         asset.Emitters.Add(definition);
         var runtime = new ParticleRuntimeInstance(asset);
         runtime.Emit(1);
@@ -107,24 +107,22 @@ public class ParticleFlipbookTests
     {
         var definition = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = 10.0f,
             MaxParticles = 4,
         };
 
-        definition.Emission.RateOverTime = 0.0f;
-        definition.Initial.Lifetime = FloatRange.Constant(10.0f);
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
-        definition.Initial.Rotation = FloatRange.Constant(0.0f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        definition.Initial.Size = Vector2Range.Constant(Vector2.One);
-        definition.Initial.StartColor = ColorGradient.Constant(Color.White);
-        definition.Simulation.Gravity = Vector3.Zero;
-        definition.Simulation.GravityScale = 0.0f;
-        definition.Simulation.Drag = 0.0f;
-        definition.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        definition.GetOrAddModule<RateModule>().Rate = 0.0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        definition.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
+        definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.White);
         return definition;
     }
 }

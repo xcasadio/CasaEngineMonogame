@@ -213,7 +213,7 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
     /// <summary>True when an enabled emitter darkens the target: it would not show on the dark background (ADR-0438).</summary>
     internal static bool NeedsLightBackground(ParticleEffectAsset asset)
         => asset.Emitters.Exists(emitter => emitter.Enabled
-            && emitter.Renderer.BlendMode is ParticleBlendMode.Subtractive or ParticleBlendMode.Multiply);
+            && emitter.FindModule<DrawModule>().BlendMode is ParticleBlendMode.Subtractive or ParticleBlendMode.Multiply);
 
     internal static ParticleEffectAsset TryLoadParticleAsset(string path)
     {
@@ -286,9 +286,12 @@ internal sealed class ParticleSceneThumbnailRenderer : IAssetThumbnailRenderer
         for (int emitterIndex = 0; emitterIndex < particleAsset.Emitters.Count; emitterIndex++)
         {
             ParticleEmitterDefinition emitter = particleAsset.Emitters[emitterIndex];
-            radius = MathF.Max(radius, emitter.Shape.Radius + MathF.Max(emitter.Shape.Size.X, emitter.Shape.Size.Y) * 0.5f);
-            radius = MathF.Max(radius, MathF.Max(emitter.Initial.Size.Max.X, emitter.Initial.Size.Max.Y));
-            radius = MathF.Max(radius, emitter.Initial.Speed.Max * emitter.Initial.Lifetime.Max * 0.35f);
+            // Without a shape module the emitter is framed as a default shape.
+            ShapeModule shape = emitter.FindModule<ShapeModule>() ?? new ShapeModule();
+            ParticleModule born = emitter.FindModule<ParticleModule>();
+            radius = MathF.Max(radius, shape.Radius + MathF.Max(shape.Size.X, shape.Size.Y) * 0.5f);
+            radius = MathF.Max(radius, MathF.Max(born.Size.Max.X, born.Size.Max.Y));
+            radius = MathF.Max(radius, born.Speed.Max * born.Lifetime.Max * 0.35f);
         }
 
         return MathHelper.Clamp(radius, 1.5f, 12.0f);

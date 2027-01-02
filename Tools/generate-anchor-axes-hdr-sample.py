@@ -12,8 +12,8 @@ on $actor:
 The box model takes the geometry of the sample box (Entities/Box.staticModel), which has no texture and is drawn with the
 missing material in an effect; it adds a white image with a grey border. The sprays use the soft particle texture of the
 sample. Every identifier is derived from the path of its file, so running the script again rewrites the same files
-and catalog entries. The documents are written in the layout of the engine serializer, so they are read and written back
-unchanged.
+and catalog entries. The documents are written in the layout of the engine serializer. The .vfx is read and written back unchanged;
+the .particle keeps its older version: it loads and plays as written, and an editor save would write version 11.
 """
 
 import argparse

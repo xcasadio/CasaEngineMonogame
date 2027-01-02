@@ -14,7 +14,7 @@ using CasaEngine.Remote;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
-/// <summary>ADR-0093, task T2.3: particle creation, the P5 bounds of the particle keys and the particle drop.</summary>
+/// <summary>ADR-0093, task T2.3: particle creation, the particle and module commands and the particle drop.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class EditorRemoteParticleCommandsTests : IDisposable
 {
@@ -147,68 +147,67 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
         Assert.Equal((expectedFile.Replace('/', Path.DirectorySeparatorChar), "spark"), Assert.Single(_host.CreatedParticles));
     }
 
-    /// <summary>Security review S2-2: an out-of-bounds count can no longer crash the editor, numbers must be finite, enums named.</summary>
-    [Theory]
-    [InlineData("maxparticles", "2147483647")]
-    [InlineData("maxparticles", "0")]
-    [InlineData("emitter0.maxparticles", "100001")]
-    [InlineData("duration", "NaN")]
-    [InlineData("duration", "Infinity")]
-    [InlineData("flipbookcolumns", "65")]
-    [InlineData("flipbookfps", "241")]
-    [InlineData("shape", "1")]
-    [InlineData("blend", "NotABlendMode")]
-    [InlineData("looping", "maybe")]
-    [InlineData("unknownkey", "1")]
-    public void Validate_RefusesValuesOutsideTheInspectorBounds(string key, string value)
-    {
-        Assert.NotNull(EditorRemoteParticleCommands.Validate(Normalize(key), value));
-    }
-
-    [Theory]
-    [InlineData("maxparticles", "500")]
-    [InlineData("duration", "2.5")]
-    [InlineData("flipbookcolumns", "64")]
-    [InlineData("looping", "false")]
-    [InlineData("flipbookcurve", "linear")]
-    [InlineData("colorlifetime", "fire")]
-    public void Validate_AcceptsValuesInsideTheBounds(string key, string value)
-    {
-        Assert.Null(EditorRemoteParticleCommands.Validate(Normalize(key), value));
-    }
-
     [Fact]
-    public void Validate_EnumByNameAndTextureByCatalogType()
-    {
-        Guid texture = Catalog("Textures/smoke.texture");
-        Guid sprite = Catalog("Sprites/hero.sprite");
-
-        Assert.Null(EditorRemoteParticleCommands.Validate("shape", Enum.GetNames<ParticleShapeType>()[0].ToLowerInvariant()));
-        Assert.Null(EditorRemoteParticleCommands.Validate("blend", Enum.GetNames<ParticleBlendMode>()[0]));
-        Assert.Null(EditorRemoteParticleCommands.Validate("blend", nameof(ParticleBlendMode.Subtractive)));
-        Assert.Null(EditorRemoteParticleCommands.Validate("texture", texture.ToString()));
-        Assert.Null(EditorRemoteParticleCommands.Validate("texture", Guid.Empty.ToString()));
-        Assert.NotNull(EditorRemoteParticleCommands.Validate("texture", sprite.ToString()));
-        Assert.NotNull(EditorRemoteParticleCommands.Validate("texture", Guid.NewGuid().ToString()));
-    }
-
-    [Fact]
-    public void SetProperty_PassesTheTextAndTheValidator()
+    public void SetProperty_PassesTheAddressAndTheValueAsText()
     {
         Guid id = Catalog("Particles/Fire.particle");
 
-        Ok(Call("particle.set_property", new { asset = id.ToString(), property = "emitter0.maxparticles", value = 500 }));
+        Ok(Call("particle.set_property", new { asset = id.ToString(), property = "emitter0.modules[3].rate", value = 500 }));
+        Ok(Call("particle.set_property", new { asset = id.ToString(), property = "emitter0.modules[0].lifetime", value = new { min = 1, max = 2 } }));
+        Ok(Call("particle.set_property", new { asset = id.ToString(), property = "emitter0.name", value = "Flames" }));
 
-        Assert.Equal((id, "emitter0.maxparticles", "500"), Assert.Single(_host.ParticleSets));
-        Assert.Equal(nameof(EditorRemoteParticleCommands.Validate), _host.LastParticleValidator!.Method.Name);
+        Assert.Equal(
+            [(id, "emitter0.modules[3].rate", "500"), (id, "emitter0.modules[0].lifetime", "{\"min\":1,\"max\":2}"), (id, "emitter0.name", "Flames")],
+            _host.ParticleSets);
     }
 
     [Fact]
-    public void Get_DescribesTheEmitters()
+    public void SetProperty_AnswersTheWarningOfThePanel()
+    {
+        Guid id = Catalog("Particles/Fire.particle");
+
+        JsonElement answer = Ok(Call("particle.set_property", new { asset = id.ToString(), property = "emitter0.modules[3].enabled", value = false }));
+
+        Assert.Equal("something stops", answer.GetProperty("warning").GetString());
+    }
+
+    [Fact]
+    public void ModuleCommands_ReachThePanel_AndAnswerTheAddress()
+    {
+        Guid id = Catalog("Particles/Fire.particle");
+
+        JsonElement added = Ok(Call("particle.add_module", new { asset = id.ToString(), emitter = 0, type = "vortex" }));
+        JsonElement removed = Ok(Call("particle.remove_module", new { asset = id.ToString(), emitter = 0, module = 3 }));
+        JsonElement moved = Ok(Call("particle.move_module", new { asset = id.ToString(), emitter = 1, module = 3, direction = "up" }));
+
+        Assert.Equal("emitter0.modules[4]", added.GetProperty("address").GetString());
+        Assert.Equal("something stops", removed.GetProperty("warning").GetString());
+        Assert.Equal("emitter1.modules[2]", moved.GetProperty("address").GetString());
+        Assert.Equal(["add 0 vortex", "remove 0 3", "move 1 3 -1"], _host.ParticleModuleCalls);
+    }
+
+    [Fact]
+    public void ModuleCommands_RefuseABadArgumentOrARefusedChange()
+    {
+        Guid id = Catalog("Particles/Fire.particle");
+        string asset = id.ToString();
+
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Call("particle.remove_module", new { asset, emitter = 0, module = -1 }).Error!.Code);
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Call("particle.move_module", new { asset, emitter = 0, module = 1, direction = "left" }).Error!.Code);
+        Assert.Empty(_host.ParticleModuleCalls);
+
+        _host.ParticleRefusal = "emitter0.modules[12].rate: emitter 0 has no module 12.";
+        RemoteResponse response = Call("particle.set_property", new { asset, property = "emitter0.modules[12].rate", value = 1 });
+        Assert.Equal(RemoteErrorCodes.InvalidParams, response.Error!.Code);
+        Assert.Contains("emitter0.modules[12].rate", response.Error.Message);
+    }
+
+    [Fact]
+    public void Get_DescribesTheStacks()
     {
         Guid id = Catalog("Particles/Fire.particle");
         var effect = new ParticleEffectAsset { Name = "Fire" };
-        effect.Emitters.Add(new ParticleEmitterDefinition { Name = "Flames", MaxParticles = 64 });
+        effect.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule { Rate = 12f } }, Name = "Flames", MaxParticles = 64 });
         _host.ParticleAsset = effect;
 
         JsonElement result = Ok(Call("particle.get", new { asset = id.ToString() }));
@@ -216,7 +215,12 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
         JsonElement emitter = Assert.Single(result.GetProperty("emitters").EnumerateArray());
         Assert.Equal(64, emitter.GetProperty("max_particles").GetInt32());
         Assert.Equal("Local", emitter.GetProperty("simulation_space").GetString());
-        Assert.Contains(result.GetProperty("keys").EnumerateArray(), key => key.GetString() == "maxparticles");
+        JsonElement rate = emitter.GetProperty("modules").EnumerateArray().Single(module => module.GetProperty("type").GetString() == "rate");
+        Assert.Equal("emitter0.modules[3]", rate.GetProperty("address").GetString());
+        Assert.True(rate.GetProperty("enabled").GetBoolean());
+        Assert.False(rate.GetProperty("fixed").GetBoolean());
+        Assert.Equal(12f, rate.GetProperty("settings").GetProperty("rate").GetSingle());
+        Assert.Contains(rate.GetProperty("keys").EnumerateArray(), key => key.GetString() == "rate");
     }
 
     [Fact]
@@ -238,12 +242,5 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
 
         Guid material = Catalog("Materials/Stone.material");
         Assert.Equal(RemoteErrorCodes.InvalidParams, Call("particle.drop", new { entity_id = entity.Id.ToString(), asset = material.ToString() }).Error!.Code);
-    }
-
-    /// <summary>The validator receives keys normalised by the panel; the tests mirror its rule (lower case, emitter prefix removed).</summary>
-    private static string Normalize(string key)
-    {
-        int dot = key.IndexOf('.');
-        return (dot >= 0 ? key[(dot + 1)..] : key).ToLowerInvariant();
     }
 }

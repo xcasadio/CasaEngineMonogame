@@ -21,14 +21,13 @@ public sealed class ParticleStretchedBillboardTests
 
     private static ParticleEffectAsset Asset(ParticleSimulationSpace space = ParticleSimulationSpace.World, int capacity = 8)
     {
-        var emitter = new ParticleEmitterDefinition { Name = "Streaks", Duration = 100f, MaxParticles = capacity };
-        emitter.Emission.RateOverTime = 0f;
-        emitter.Initial.Lifetime = FloatRange.Constant(2f);
-        emitter.Initial.Speed = FloatRange.Constant(0f);
-        emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.1f, 0.2f));
-        emitter.Simulation.SimulationSpace = space;
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Streaks", Duration = 100f, MaxParticles = capacity };
+        emitter.GetOrAddModule<RateModule>().Rate = 0f;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.1f, 0.2f));
+        emitter.SimulationSpace = space;
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.StretchedBillboard;
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(emitter);
         return asset;
@@ -79,8 +78,8 @@ public sealed class ParticleStretchedBillboardTests
     public void TheLength_AddsTheMotionOfTheSpeedScale_AlongTheVelocity(ParticleSimulationSpace space)
     {
         ParticleEffectAsset asset = Asset(space);
-        asset.Emitters[0].Renderer.SpeedScale = 0.05f;
-        asset.Emitters[0].Initial.VelocityAdd = Vector3Range.Constant(new Vector3(6f, 8f, 0f));
+        asset.Emitters[0].FindModule<DrawModule>().SpeedScale = 0.05f;
+        asset.Emitters[0].GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(6f, 8f, 0f));
         ParticleRuntimeInstance instance = Born(asset, Matrix.CreateRotationZ(MathHelper.PiOver2));
 
         Drawn drawn = Draw(instance);
@@ -97,12 +96,12 @@ public sealed class ParticleStretchedBillboardTests
     {
         ParticleEffectAsset asset = Asset();
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        emitter.Renderer.LengthScale = 1.5f;
-        emitter.Renderer.SpeedScale = 0.1f;
-        emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(-4f, 0f, 0f));
-        emitter.Simulation.VelocityOverLifetime = new FloatCurve();
-        emitter.Simulation.VelocityOverLifetime.AddKey(0f, 1f);
-        emitter.Simulation.VelocityOverLifetime.AddKey(0.5f, 0f);
+        emitter.FindModule<DrawModule>().LengthScale = 1.5f;
+        emitter.FindModule<DrawModule>().SpeedScale = 0.1f;
+        emitter.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(-4f, 0f, 0f));
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = new FloatCurve();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve.AddKey(0f, 1f);
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve.AddKey(0.5f, 0f);
         ParticleRuntimeInstance instance = Born(asset);
         Assert.Equal(0.3f + 0.4f, Draw(instance).Length, 1e-5f);
         for (int step = 0; step < 45; step++)
@@ -119,9 +118,9 @@ public sealed class ParticleStretchedBillboardTests
     public void AStillParticle_IsALineFromTheShapeOfItsEmitter()
     {
         ParticleEffectAsset asset = Asset();
-        asset.Emitters[0].Shape.ShapeType = ParticleShapeType.Sphere;
-        asset.Emitters[0].Shape.EmitFromShell = true;
-        asset.Emitters[0].Renderer.LengthScale = 5f;
+        asset.Emitters[0].GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        asset.Emitters[0].GetOrAddModule<ShapeModule>().EmitFromShell = true;
+        asset.Emitters[0].FindModule<DrawModule>().LengthScale = 5f;
         ParticleRuntimeInstance instance = Born(asset);
 
         Drawn drawn = Draw(instance);
@@ -137,17 +136,17 @@ public sealed class ParticleStretchedBillboardTests
     {
         ParticleEffectAsset asset = Asset(space);
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-        emitter.Shape.EmitFromShell = true;
-        emitter.Renderer.SpeedScale = 0.5f;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        emitter.GetOrAddModule<ShapeModule>().EmitFromShell = true;
+        emitter.FindModule<DrawModule>().SpeedScale = 0.5f;
         var center = new Vector3(3f, -1f, 2f);
         Matrix world = Matrix.CreateRotationX(0.7f) * Matrix.CreateTranslation(center);
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Radial, Strength = FloatRange.Constant(-2f) });
+        emitter.Modules.Add(new RadialModule { Strength = FloatRange.Constant(-2f) });
         Drawn converging = Draw(Born(asset, world));
         Near(Vector3.Normalize(center - converging.Center), converging.Axis, 1e-3f);
         Assert.Equal(0.2f + 1f, converging.Length, 1e-4f);
 
-        emitter.Simulation.Forces[0] = new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(90f) };
+        emitter.Modules[emitter.Modules.FindIndex(module => module is ForceModule)] = new OrbitModule { Strength = FloatRange.Constant(90f) };
         Drawn ring = Draw(Born(asset, world));
         Vector3 axis = Vector3.TransformNormal(Vector3.Up, world);
         Vector3 radius = ring.Center - center;
@@ -160,8 +159,8 @@ public sealed class ParticleStretchedBillboardTests
     public void ALocalEmitterThatMoves_DoesNotStretchItsParticles_ButItsScaleDoes()
     {
         ParticleEffectAsset asset = Asset(ParticleSimulationSpace.Local);
-        asset.Emitters[0].Renderer.SpeedScale = 0.1f;
-        asset.Emitters[0].Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 2f, 0f));
+        asset.Emitters[0].FindModule<DrawModule>().SpeedScale = 0.1f;
+        asset.Emitters[0].GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(0f, 2f, 0f));
         ParticleRuntimeInstance instance = Born(asset);
         instance.WorldMatrix = Matrix.CreateTranslation(50f, 0f, 0f);
         instance.Step(30);
@@ -179,8 +178,8 @@ public sealed class ParticleStretchedBillboardTests
     public void TheQuad_TurnsAroundItsAxisToFaceTheCamera(bool orthographic)
     {
         ParticleEffectAsset asset = Asset();
-        asset.Emitters[0].Renderer.SpeedScale = 1f;
-        asset.Emitters[0].Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1f, 2f, -3f));
+        asset.Emitters[0].FindModule<DrawModule>().SpeedScale = 1f;
+        asset.Emitters[0].GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(1f, 2f, -3f));
         ParticleRuntimeInstance instance = Born(asset, Matrix.CreateTranslation(4f, 1f, 0f));
         foreach (Vector3 eye in new[] { new Vector3(0f, 0f, 10f), new Vector3(6f, 8f, -2f) })
         {
@@ -202,8 +201,8 @@ public sealed class ParticleStretchedBillboardTests
     public void SeenEndOn_TheParticleIsAPlainBillboard(bool orthographic)
     {
         ParticleEffectAsset asset = Asset();
-        asset.Emitters[0].Renderer.SpeedScale = 1f;
-        asset.Emitters[0].Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 0f, 5f));
+        asset.Emitters[0].FindModule<DrawModule>().SpeedScale = 1f;
+        asset.Emitters[0].GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(0f, 0f, 5f));
         ParticleView view = Camera(Eye, Vector3.Zero, orthographic);
 
         Drawn drawn = Draw(Born(asset), view);
@@ -221,21 +220,21 @@ public sealed class ParticleStretchedBillboardTests
     {
         ParticleEffectAsset asset = Asset();
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 1f, 0f));
-        emitter.Initial.Rotation = FloatRange.Constant(37f);
-        emitter.Renderer.SpeedScale = 0.8f;
-        emitter.Renderer.BillboardPivot = new Vector2(0f, 0.5f);
-        emitter.Renderer.Flipbook.Columns = 2;
-        emitter.Renderer.Flipbook.FrameCount = 2;
-        emitter.Renderer.Flipbook.FrameOverLifetime = FloatCurve.Constant(1f);
+        emitter.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(0f, 1f, 0f));
+        emitter.FindModule<ParticleModule>().Rotation = FloatRange.Constant(37f);
+        emitter.FindModule<DrawModule>().SpeedScale = 0.8f;
+        emitter.FindModule<DrawModule>().BillboardPivot = new Vector2(0f, 0.5f);
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 2;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 2;
+        emitter.GetOrAddModule<FlipbookModule>().FrameOverLifetime = FloatCurve.Constant(1f);
         Drawn drawn = Draw(Born(asset));
         // The front of the quad is on the particle.
         Near(Vector3.Zero, drawn.Front);
         Near(new Vector3(0f, -1f, 0f), drawn.Back);
         Assert.Equal(new[] { new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 1f) }, drawn.Corners.Select(corner => corner.TextureCoordinate));
 
-        emitter.Flip.XProbability = 1f;
-        emitter.Flip.YProbability = 1f;
+        emitter.GetOrAddModule<FlipModule>().XProbability = 1f;
+        emitter.GetOrAddModule<FlipModule>().YProbability = 1f;
         drawn = Draw(Born(asset));
         // The anchored point of the image follows the mirroring: it is now at the back edge.
         Near(Vector3.Zero, drawn.Back);
@@ -247,10 +246,10 @@ public sealed class ParticleStretchedBillboardTests
     {
         ParticleEffectAsset asset = Asset();
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        emitter.Initial.StartColor = new ColorGradient();
-        emitter.Initial.StartColor.AddColorKey(0f, new Color(200, 100, 50, 255), 2f);
-        emitter.Renderer.StretchFrontColor = new Color(255, 255, 255, 128);
-        emitter.Renderer.StretchBackColor = new Color(0, 51, 255, 255);
+        emitter.FindModule<ParticleModule>().StartColor = new ColorGradient();
+        emitter.FindModule<ParticleModule>().StartColor.AddColorKey(0f, new Color(200, 100, 50, 255), 2f);
+        emitter.FindModule<DrawModule>().StretchFrontColor = new Color(255, 255, 255, 128);
+        emitter.FindModule<DrawModule>().StretchBackColor = new Color(0, 51, 255, 255);
 
         Drawn drawn = Draw(Born(asset), tint: new Color(255, 255, 255, 128));
 
@@ -266,8 +265,8 @@ public sealed class ParticleStretchedBillboardTests
     {
         ParticleEffectAsset asset = Asset();
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(3f, -3f, 0f));
-        emitter.Collision = new ParticleGroundCollisionModule { Restitution = 1f };
+        emitter.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(3f, -3f, 0f));
+        emitter.Modules.Add(new GroundModule { Restitution = 1f });
         ParticleRuntimeInstance instance = Born(asset, Matrix.CreateTranslation(0f, 0.05f, 0f));
         Near(Vector3.Normalize(new Vector3(1f, -1f, 0f)), Draw(instance).Axis);
         instance.Step(30);
@@ -278,9 +277,9 @@ public sealed class ParticleStretchedBillboardTests
     public void ASnapshot_DrawsTheQuadOfItsStep_PlacedByTheDrawnRoot()
     {
         ParticleEffectAsset asset = Asset(ParticleSimulationSpace.Local);
-        asset.Emitters[0].Renderer.SpeedScale = 0.1f;
-        asset.Emitters[0].Initial.VelocityAdd = Vector3Range.Constant(new Vector3(0f, 2f, 0f));
-        asset.Emitters[0].Simulation.Drag = 5f;
+        asset.Emitters[0].FindModule<DrawModule>().SpeedScale = 0.1f;
+        asset.Emitters[0].GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(0f, 2f, 0f));
+        asset.Emitters[0].GetOrAddModule<DragModule>().Drag = 5f;
         ParticleRuntimeInstance instance = Born(asset);
         Drawn before = Draw(instance);
         var snapshot = new ParticleRenderSnapshot(instance);
@@ -308,10 +307,10 @@ public sealed class ParticleStretchedBillboardTests
     {
         ParticleEffectAsset asset = Asset(space);
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        emitter.Renderer.SpeedScale = 0.5f;
-        emitter.Renderer.CameraOffset = 0.75f;
-        emitter.Renderer.BillboardPivot = new Vector2(pivot, pivot);
-        emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(4f, 1f, 2f));
+        emitter.FindModule<DrawModule>().SpeedScale = 0.5f;
+        emitter.FindModule<DrawModule>().CameraOffset = 0.75f;
+        emitter.FindModule<DrawModule>().BillboardPivot = new Vector2(pivot, pivot);
+        emitter.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(4f, 1f, 2f));
         ParticleRuntimeInstance instance = Born(asset, Matrix.CreateScale(2f) * Matrix.CreateRotationY(1f) * Matrix.CreateTranslation(5f, 6f, 7f));
         instance.Step(30);
         instance.UpdateBounds();
@@ -340,7 +339,7 @@ public sealed class ParticleStretchedBillboardTests
         var renderer = new ParticleRendererComponent(fixture.Game);
         fixture.World.SetCurrentRenderFrame(new RenderFrame(Matrix.Identity, Matrix.Identity, Eye, new Rectangle(0, 0, 64, 64)));
         ParticleEffectAsset asset = Asset(capacity: 5000);
-        asset.Emitters[0].Shape.ShapeType = ParticleShapeType.Sphere;
+        asset.Emitters[0].GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
         var component = new ParticleSystemComponent { PlayOnStart = true };
         var entity = new Entity { Name = "Streaks", RootComponent = component };
         component.SetParticleEffectAsset(asset);

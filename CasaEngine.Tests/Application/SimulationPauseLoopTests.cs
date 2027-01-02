@@ -412,9 +412,9 @@ public class SimulationPauseLoopTests
             world.AddEntity(entity);
         });
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { EmitterId = Guid.NewGuid(), Duration = 10f, MaxParticles = 100 };
-        emitter.Emission.RateOverTime = 60f;
-        emitter.Initial.Lifetime = FloatRange.Constant(5f);
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, EmitterId = Guid.NewGuid(), Duration = 10f, MaxParticles = 100 };
+        emitter.GetOrAddModule<RateModule>().Rate = 60f;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(5f);
         asset.Emitters.Add(emitter);
         particles.SetParticleEffectAsset(asset, 4242u);
 

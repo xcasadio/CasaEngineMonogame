@@ -138,9 +138,9 @@ public class ParticleSystemComponentTests
         component.LocalPosition = new Vector3(2.0f, 0.0f, 0.0f);
         component.PlayOnStart = false;
         ParticleEffectAsset asset = CreateRuntimeAsset(rateOverTime: 0.0f);
-        asset.Emitters[0].Shape.ShapeType = ParticleShapeType.Sphere;
-        asset.Emitters[0].Shape.Radius = 3.0f;
-        asset.Emitters[0].Initial.Size = Vector2Range.Constant(new Vector2(2.0f, 2.0f));
+        asset.Emitters[0].GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        asset.Emitters[0].GetOrAddModule<ShapeModule>().Radius = 3.0f;
+        asset.Emitters[0].FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(2.0f, 2.0f));
         component.SetParticleEffectAsset(asset);
 
         BoundingBox bounds = component.GetBoundingBox();
@@ -154,7 +154,7 @@ public class ParticleSystemComponentTests
     {
         ParticleSystemComponent component = CreateAttachedComponent(out _);
         ParticleEffectAsset asset = CreateRuntimeAsset(rateOverTime: 0.0f);
-        asset.Emitters[0].Renderer.AlwaysVisible = true;
+        asset.Emitters[0].FindModule<DrawModule>().AlwaysVisible = true;
 
         component.SetParticleEffectAsset(asset);
 
@@ -316,7 +316,7 @@ public class ParticleSystemComponentTests
     {
         var component = new ParticleSystemComponent { LoopingOverride = loopingOverride };
         var asset = new ParticleEffectAsset();
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Burst", Looping = false, MaxParticles = 4 });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Burst", Looping = false, MaxParticles = 4 });
 
         component.SetParticleEffectAsset(asset);
 
@@ -347,24 +347,22 @@ public class ParticleSystemComponentTests
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = 10.0f,
             MaxParticles = 8,
         };
 
-        emitter.Emission.RateOverTime = rateOverTime;
-        emitter.Initial.Lifetime = FloatRange.Constant(10.0f);
-        emitter.Initial.Speed = FloatRange.Constant(0.0f);
-        emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
-        emitter.Initial.Rotation = FloatRange.Constant(0.0f);
-        emitter.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        emitter.Initial.StartColor = ColorGradient.Constant(Color.White);
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
-        emitter.Simulation.Drag = 0.0f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        emitter.GetOrAddModule<RateModule>().Rate = rateOverTime;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10.0f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        emitter.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.White);
         asset.Emitters.Add(emitter);
         return asset;
     }

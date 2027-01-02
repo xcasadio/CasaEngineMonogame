@@ -19,8 +19,8 @@ public sealed class ParticleEffectWriterReferenceTests
     {
         var asset = new ParticleEffectAsset { Name = "Everything", Seed = 7 };
         asset.Emitters.Add(FullEmitter());
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Child", EmitterId = ChildEmitterId });
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Unlinked" });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Child", EmitterId = ChildEmitterId });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Unlinked" });
 
         AssertReference("particle-full.json", asset, preserveEditorIds: false);
     }
@@ -29,7 +29,7 @@ public sealed class ParticleEffectWriterReferenceTests
     public void AnEffectKeptForTheHistory_IsWrittenAsTheReferenceText()
     {
         var asset = new ParticleEffectAsset { Name = "History" };
-        asset.Emitters.Add(new ParticleEmitterDefinition { EmitterId = ChildEmitterId });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, EmitterId = ChildEmitterId });
 
         AssertReference("particle-editor-ids.json", asset, preserveEditorIds: true);
     }
@@ -38,6 +38,7 @@ public sealed class ParticleEffectWriterReferenceTests
     {
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Full",
             EmitterId = FullEmitterId,
             Enabled = false,
@@ -48,63 +49,61 @@ public sealed class ParticleEffectWriterReferenceTests
         };
         emitter.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Death, ChildEmitterId, 3));
 
-        emitter.Emission.RateOverTime = 4.5f;
-        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.25f, CountMin = 2, CountMax = 5 });
+        emitter.GetOrAddModule<RateModule>().Rate = 4.5f;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.25f, CountMin = 2, CountMax = 5 });
 
-        emitter.Shape.ShapeType = (ParticleShapeType)1;
-        emitter.Shape.Size = new Vector3(1.5f, 2f, 2.5f);
-        emitter.Shape.Radius = 3f;
-        emitter.Shape.AngleDegrees = 45f;
-        emitter.Shape.EmitFromShell = true;
-        emitter.Shape.ArcDegrees = 90f;
-        emitter.Shape.RotationDegrees = new Vector3(10f, 20f, 30f);
-        emitter.Shape.DirectionFromAngle = true;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = (ParticleShapeType)1;
+        emitter.GetOrAddModule<ShapeModule>().Size = new Vector3(1.5f, 2f, 2.5f);
+        emitter.GetOrAddModule<ShapeModule>().Radius = 3f;
+        emitter.GetOrAddModule<ShapeModule>().AngleDegrees = 45f;
+        emitter.GetOrAddModule<ShapeModule>().EmitFromShell = true;
+        emitter.GetOrAddModule<ShapeModule>().ArcDegrees = 90f;
+        emitter.GetOrAddModule<ShapeModule>().RotationDegrees = new Vector3(10f, 20f, 30f);
+        emitter.GetOrAddModule<ShapeModule>().DirectionFromAngle = true;
 
-        emitter.Initial.Lifetime = new FloatRange(0.5f, 1.5f);
-        emitter.Initial.Speed = new FloatRange(2f, 4f);
-        emitter.Initial.Rotation = new FloatRange(5f, 10f);
-        emitter.Initial.AngularVelocity = new FloatRange(-5f, 5f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(0.5f, 0.25f), new Vector2(1.5f, 2f));
-        emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(1f, 2f, 3f), new Vector3(4f, 5f, 6f));
-        emitter.Initial.UniformSize = true;
-        emitter.Initial.MeshYawDegrees = new DiscreteFloatRange(0f, 90f, 4);
-        emitter.Initial.MeshRotationDegrees = new Vector3Range(new Vector3(1f, 1f, 1f), new Vector3(2f, 2f, 2f));
-        emitter.Initial.MeshAngularVelocity = new Vector3Range(new Vector3(3f, 3f, 3f), new Vector3(4f, 4f, 4f));
-        emitter.Initial.VelocityAddXGrid = new DiscreteFloatRange(1f, 0.5f, 2);
-        emitter.Initial.VelocityAddYGrid = new DiscreteFloatRange(2f, 0.5f, 3);
-        emitter.Initial.VelocityAddZGrid = new DiscreteFloatRange(3f, 0.5f, 4);
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(0.5f, 1.5f);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(2f, 4f);
+        emitter.FindModule<ParticleModule>().Rotation = new FloatRange(5f, 10f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = new FloatRange(-5f, 5f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.5f, 0.25f), new Vector2(1.5f, 2f));
+        emitter.GetOrAddModule<AddVelocityModule>().Velocity = new Vector3Range(new Vector3(1f, 2f, 3f), new Vector3(4f, 5f, 6f));
+        emitter.FindModule<ParticleModule>().UniformSize = true;
+        emitter.GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(0f, 90f, 4);
+        emitter.GetOrAddModule<MeshRotationModule>().RotationDegrees = new Vector3Range(new Vector3(1f, 1f, 1f), new Vector3(2f, 2f, 2f));
+        emitter.GetOrAddModule<MeshRotationModule>().AngularVelocity = new Vector3Range(new Vector3(3f, 3f, 3f), new Vector3(4f, 4f, 4f));
+        emitter.GetOrAddModule<AddVelocityModule>().XGrid = new DiscreteFloatRange(1f, 0.5f, 2);
+        emitter.GetOrAddModule<AddVelocityModule>().YGrid = new DiscreteFloatRange(2f, 0.5f, 3);
+        emitter.GetOrAddModule<AddVelocityModule>().ZGrid = new DiscreteFloatRange(3f, 0.5f, 4);
         var startColor = new ColorGradient();
         startColor.AddColorKey(0f, new Color(1, 2, 3, 4), 2f);
         startColor.AddColorKey(1f, new Color(5, 6, 7, 8));
         startColor.AddAlphaKey(0.5f, 0.25f);
-        emitter.Initial.StartColor = startColor;
+        emitter.FindModule<ParticleModule>().StartColor = startColor;
 
-        emitter.Flip.XProbability = 0.25f;
-        emitter.Flip.YProbability = 0.75f;
+        emitter.GetOrAddModule<FlipModule>().XProbability = 0.25f;
+        emitter.GetOrAddModule<FlipModule>().YProbability = 0.75f;
 
-        emitter.Simulation.SimulationSpace = (ParticleSimulationSpace)1;
-        emitter.Simulation.Gravity = new Vector3(1f, -2f, 3f);
-        emitter.Simulation.GravityScale = 0.5f;
-        emitter.Simulation.Drag = 0.125f;
-        emitter.Simulation.Damping = new Vector3(0.25f, 0.5f, 0.75f);
-        emitter.Simulation.SizeOverLifetime = FloatCurve.FadeIn();
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(2f);
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Constant(new Color(9, 10, 11, 12));
-        emitter.Simulation.MeshAngularDamping = 0.5f;
-        emitter.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.Constant(0.5f);
-        emitter.Simulation.Forces.Add(new ParticleForce
+        emitter.SimulationSpace = (ParticleSimulationSpace)1;
+        new ParticleEmitterSettings(emitter).Gravity = new Vector3(0.5f, -1f, 1.5f);
+        emitter.GetOrAddModule<DragModule>().Drag = 0.125f;
+        emitter.GetOrAddModule<DampingModule>().Damping = new Vector3(0.25f, 0.5f, 0.75f);
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeIn();
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(2f);
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(new Color(9, 10, 11, 12));
+        emitter.GetOrAddModule<MeshRotationModule>().AngularDamping = 0.5f;
+        emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = FloatCurve.Constant(0.5f);
+        emitter.Modules.Add(new AttractionModule
         {
-            Type = ParticleForceType.Attraction,
             Center = new Vector3(1f, 2f, 3f),
             Axis = new Vector3(1f, 0f, 0f),
             From = ParticleForceOrigin.Axis,
             Strength = new FloatRange(1f, 2f),
             OverLifetime = FloatCurve.Constant(0.5f),
         });
-        emitter.Simulation.Forces.Add(new ParticleForce { Type = ParticleForceType.Vortex, From = ParticleForceOrigin.Axis });
+        emitter.Modules.Add(new VortexModule { From = ParticleForceOrigin.Axis });
 
-        emitter.Collision = new ParticleGroundCollisionModule
+        emitter.Modules.Add(new GroundModule
         {
             GroundHeight = 1.5f,
             Restitution = 0.5f,
@@ -115,22 +114,22 @@ public sealed class ParticleEffectWriterReferenceTests
             JitterX = new DiscreteFloatRange(1f, 1f, 2),
             JitterY = new DiscreteFloatRange(2f, 1f, 2),
             JitterZ = new DiscreteFloatRange(3f, 1f, 2),
-        };
+        });
 
-        var renderer = emitter.Renderer;
+        var renderer = emitter.FindModule<DrawModule>();
         renderer.RenderMode = ParticleRenderMode.Mesh;
         renderer.ModelAssetId = new Guid("33333333-3333-3333-3333-333333333333");
         renderer.MeshAlignment = ParticleMeshAlignment.CameraPlane;
         renderer.TextureAssetId = new Guid("44444444-4444-4444-4444-444444444444");
-        renderer.Flipbook.Columns = 4;
-        renderer.Flipbook.Rows = 2;
-        renderer.Flipbook.FrameCount = 8;
-        renderer.Flipbook.RandomStartFrame = true;
-        renderer.Flipbook.FramesPerSecond = 12f;
-        renderer.Flipbook.FrameOverLifetime = FloatCurve.FadeIn();
-        renderer.Flipbook.Animation = ParticleFlipbookAnimation.SingleRow;
-        renderer.Flipbook.RowMode = ParticleFlipbookRowMode.Random;
-        renderer.Flipbook.Row = 1;
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 4;
+        emitter.GetOrAddModule<FlipbookModule>().Rows = 2;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 8;
+        emitter.GetOrAddModule<FlipbookModule>().RandomStartFrame = true;
+        emitter.GetOrAddModule<FlipbookModule>().FramesPerSecond = 12f;
+        emitter.GetOrAddModule<FlipbookModule>().FrameOverLifetime = FloatCurve.FadeIn();
+        emitter.GetOrAddModule<FlipbookModule>().Animation = ParticleFlipbookAnimation.SingleRow;
+        emitter.GetOrAddModule<FlipbookModule>().RowMode = ParticleFlipbookRowMode.Random;
+        emitter.GetOrAddModule<FlipbookModule>().Row = 1;
         renderer.BlendMode = ParticleBlendMode.Subtractive;
         renderer.SortMode = (ParticleSortMode)1;
         renderer.DepthTest = false;
@@ -145,7 +144,7 @@ public sealed class ParticleEffectWriterReferenceTests
         renderer.StretchFrontColor = new Color(13, 14, 15, 16);
         renderer.StretchBackColor = new Color(17, 18, 19, 20);
 
-        emitter.Trail = new ParticleTrailModule
+        emitter.Modules.Add(new RibbonModule
         {
             LifetimeSeconds = 1.5f,
             MinVertexDistance = 0.25f,
@@ -162,7 +161,7 @@ public sealed class ParticleEffectWriterReferenceTests
             InheritParticleColor = false,
             DieWithParticle = false,
             DrawParticle = false,
-        };
+        });
         return emitter;
     }
 

@@ -98,12 +98,15 @@ internal sealed class CurveAndGradientEditors(MGWindow window, EffectDocumentSel
                 FloatCurveKey currentKey = GetCurveKeyOrFallback(currentCurve, capturedIndex, key);
                 Change(ReplaceCurveKey(currentCurve, capturedIndex, currentKey.Time, value), false);
             }));
-            row.TryAddChild(CreateCompactButton("Remove", () =>
+            MGButton remove = CreateCompactButton("Remove", () =>
             {
                 int count = currentCurve.Keys.Count;
                 Change(RemoveCurveKey(currentCurve, capturedIndex), true,
                     () => selection.Remove(prefix, count, capturedIndex));
-            }));
+            });
+            // A curve needs a key: the writer refuses one without any.
+            remove.IsEnabled = curve.Keys.Count > 1;
+            row.TryAddChild(remove);
             stack.TryAddChild(row);
         }
 

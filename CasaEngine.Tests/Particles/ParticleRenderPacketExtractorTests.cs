@@ -66,27 +66,26 @@ public class ParticleRenderPacketExtractorTests
         var asset = new ParticleEffectAsset();
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = 4,
         };
 
-        emitter.Renderer.TextureAssetId = textureAssetId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
-        emitter.Renderer.RenderQueue = 3001;
-        emitter.Renderer.Layer = 2;
-        emitter.Renderer.DepthTest = true;
-        emitter.Renderer.DepthWrite = false;
-        emitter.Emission.RateOverTime = 0.0f;
-        emitter.Initial.Lifetime = FloatRange.Constant(10.0f);
-        emitter.Initial.Speed = FloatRange.Constant(0.0f);
-        emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
-        emitter.Initial.StartColor = ColorGradient.Constant(Color.White);
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        emitter.FindModule<DrawModule>().TextureAssetId = textureAssetId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().RenderQueue = 3001;
+        emitter.FindModule<DrawModule>().Layer = 2;
+        emitter.FindModule<DrawModule>().DepthTest = true;
+        emitter.FindModule<DrawModule>().DepthWrite = false;
+        emitter.GetOrAddModule<RateModule>().Rate = 0.0f;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10.0f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.White);
         asset.Emitters.Add(emitter);
         return new ParticleRuntimeInstance(asset);
     }

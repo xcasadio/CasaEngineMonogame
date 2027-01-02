@@ -1,5 +1,4 @@
-using CasaEngine.EditorServices.Particles;
-using CasaEngine.Framework.Particles;
+﻿using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Particles.Serialization;
@@ -13,7 +12,7 @@ namespace CasaEngine.Tests.Particles;
 /// <summary>The stretched billboard in a version 8 file and its validation (ADR-0409).</summary>
 public sealed class ParticleStretchedBillboardFormatTests
 {
-    private static readonly (string Key, Action<ParticleRendererModule> Set)[] Settings =
+    private static readonly (string Key, Action<DrawModule> Set)[] Settings =
     {
         ("length_scale", renderer => renderer.LengthScale = 5f),
         ("speed_scale", renderer => renderer.SpeedScale = 0.05f),
@@ -26,15 +25,15 @@ public sealed class ParticleStretchedBillboardFormatTests
     private static ParticleEffectAsset Asset(ParticleRenderMode mode = ParticleRenderMode.StretchedBillboard)
     {
         var asset = new ParticleEffectAsset();
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Rain" });
-        asset.Emitters[0].Renderer.RenderMode = mode;
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Rain" });
+        asset.Emitters[0].FindModule<DrawModule>().RenderMode = mode;
         return asset;
     }
 
     private static JObject Save(ParticleEffectAsset asset)
     {
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
         return node;
     }
 
@@ -46,14 +45,14 @@ public sealed class ParticleStretchedBillboardFormatTests
     {
         ParticleEffectAsset asset = Asset(ParticleRenderMode.Billboard);
         JObject billboard = Save(asset);
-        asset.Emitters[0].Renderer.RenderMode = ParticleRenderMode.StretchedBillboard;
+        asset.Emitters[0].FindModule<DrawModule>().RenderMode = ParticleRenderMode.StretchedBillboard;
         JObject stretched = Save(asset);
 
         Assert.Equal(2, (int)billboard["version"]!);
         Assert.Equal(8, (int)stretched["version"]!);
         var loaded = new ParticleEffectAsset();
         loaded.Load(stretched);
-        Assert.Equal(ParticleRenderMode.StretchedBillboard, loaded.Emitters[0].Renderer.RenderMode);
+        Assert.Equal(ParticleRenderMode.StretchedBillboard, loaded.Emitters[0].FindModule<DrawModule>().RenderMode);
         JObject old = (JObject)stretched.DeepClone();
         old["version"] = 7;
         Assert.Equal("emitters[0].renderer.render_mode StretchedBillboard: requires particle version 8.", LoadError(old));
@@ -68,14 +67,14 @@ public sealed class ParticleStretchedBillboardFormatTests
     public void EachSetting_IsReadBack_AndRefusedInAnOlderFile(int index)
     {
         ParticleEffectAsset asset = Asset();
-        Settings[index].Set(asset.Emitters[0].Renderer);
+        Settings[index].Set(asset.Emitters[0].FindModule<DrawModule>());
         Assert.Empty(asset.Validate());
         JObject saved = Save(asset);
         Assert.NotNull(saved["emitters"]![0]!["renderer"]![Settings[index].Key]);
         var loaded = new ParticleEffectAsset();
         loaded.Load(saved);
         Assert.True(JToken.DeepEquals(saved, Save(loaded)));
-        Assert.Equal(Settings[index].Key, loaded.Emitters[0].Renderer.FirstStretchKey);
+        Assert.Equal(Settings[index].Key, loaded.Emitters[0].FindModule<DrawModule>().FirstStretchKey);
 
         saved["version"] = 7;
         saved["emitters"]![0]!["renderer"]!["render_mode"] = "Billboard";
@@ -88,14 +87,14 @@ public sealed class ParticleStretchedBillboardFormatTests
     {
         ParticleEffectAsset asset = Asset(ParticleRenderMode.Billboard);
         ParticleEmitterDefinition emitter = asset.Emitters[0];
-        Settings[index].Set(emitter.Renderer);
+        Settings[index].Set(emitter.FindModule<DrawModule>());
         string message = $"{Settings[index].Key} requires StretchedBillboard render mode.";
 
         Assert.Equal($"Emitter 'Rain': {message}", Assert.Single(asset.Validate()));
         Assert.Contains(message, Assert.Throws<ArgumentException>(() => new ParticleEmitterRuntime(emitter)).Message);
         Assert.Equal($"emitters[0].renderer: {message}", LoadError(Save(asset)));
 
-        emitter.Renderer.ClearStretch();
+        emitter.FindModule<DrawModule>().ClearStretch();
         Assert.Empty(asset.Validate());
         Assert.Equal(2, (int)Save(asset)["version"]!);
     }
@@ -112,7 +111,7 @@ public sealed class ParticleStretchedBillboardFormatTests
         ParticleEffectAsset asset = Asset();
         foreach (var (_, set) in Settings)
         {
-            set(asset.Emitters[0].Renderer);
+            set(asset.Emitters[0].FindModule<DrawModule>());
         }
         JObject node = Save(asset);
         ((JProperty)node.SelectToken("emitters[0].renderer." + path)!.Parent!).Value = JToken.FromObject(value);

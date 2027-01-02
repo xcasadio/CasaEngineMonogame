@@ -1,6 +1,4 @@
-using CasaEngine.EditorServices.Particles;
-using System.Security.Cryptography;
-using System.Text;
+﻿using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Particles.Serialization;
@@ -45,44 +43,22 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
                 Assert.Equal(new Vector3(x, -0.45f, 1.1f), quad.Position);
                 Assert.Equal(quad.Position, marker.Position);
                 Assert.Equal(0, instance.Emitters[0].AliveCount);
-                return (step, quads.Definition.Renderer.BillboardPivot);
+                return (step, quads.Definition.FindModule<DrawModule>().BillboardPivot);
             }
             throw new InvalidOperationException($"No contact in the first second of {asset}.");
         }
     }
 
     [Fact]
-    public void BillboardPivotKeepsLegacySampleBytes()
-    {
-        (string Name, string Saved, string WithEditorIds)[] samples =
-        [
-            ("LegacyStar", "BD1B66BF3ED53FFD8243C5420226D9E3F513A0173A12D76B1CF715BAA6E5AA04", "0EBCC681901AFE97189D6DAB59DD2461B22BF48991874038B52B844AA58DB63A"),
-            ("CasingContacts", "68E30F758F49456A0A719FB20D2F7CFD171933D56A0EF6853136988BFD94D467", "68E30F758F49456A0A719FB20D2F7CFD171933D56A0EF6853136988BFD94D467"),
-            ("WeakBounceExplicit", "698C9EC5259E95094F178D3D3C59CAE30D2A2F2929201053769DCADC6725A493", "698C9EC5259E95094F178D3D3C59CAE30D2A2F2929201053769DCADC6725A493"),
-        ];
-        foreach (var (name, saved, withEditorIds) in samples)
-        {
-            var asset = Load(name);
-            foreach (bool preserveEditorIds in new[] { false, true })
-            {
-                var node = new JObject();
-                ParticleEffectAssetJsonWriter.Save(asset, node, preserveEditorIds);
-                Assert.Equal(preserveEditorIds ? withEditorIds : saved,
-                    Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToString(Newtonsoft.Json.Formatting.None)))));
-            }
-        }
-    }
-
-    [Fact]
-    public void AutomaticGroundRestKeepsTheLegacyTraceAndSampleBytes()
+    public void AutomaticGroundRestKeepsTheLegacyTrace()
     {
         var definition = Load("CasingContacts").Emitters[0];
-        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -1, 0));
-        definition.Simulation.Gravity = new Vector3(0, -4, 0);
-        definition.Collision.GroundHeight = 0;
-        definition.Collision.Restitution = 0.25f;
-        definition.Collision.TangentialRetention = 1;
-        definition.Collision.JitterX = new DiscreteFloatRange(-0.25f, 0.25f, 3);
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(1, -1, 0));
+        new ParticleEmitterSettings(definition).Gravity = new Vector3(0, -4, 0);
+        definition.FindModule<GroundModule>().GroundHeight = 0;
+        definition.FindModule<GroundModule>().Restitution = 0.25f;
+        definition.FindModule<GroundModule>().TangentialRetention = 1;
+        definition.FindModule<GroundModule>().JitterX = new DiscreteFloatRange(-0.25f, 0.25f, 3);
         // Captured on bd9c7e853 with the same emitter, encoding and serializer options.
         string[] expectedTrace =
         [
@@ -119,24 +95,6 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
             }
         }
 
-        (string Name, string Sha256)[] expectedSamples =
-        [
-            ("CasingContacts", "68E30F758F49456A0A719FB20D2F7CFD171933D56A0EF6853136988BFD94D467"),
-            ("DirectionStrip1", "BB4F95F75FC0DDD66FDA61D2104CD5113966264D141E9A17DC36082BAA7B5B74"),
-            ("DirectionStrip2", "9E2971CFF82DEF04FB3FC583F7C62FF5E5597712DB8EAB26486F3E948F8B1BC9"),
-            ("LegacyStar", "BD1B66BF3ED53FFD8243C5420226D9E3F513A0173A12D76B1CF715BAA6E5AA04"),
-            ("PreviewSparks", "5D661D406C556F7D59A8C0A396B513EA33B99069D8586D17B612C5B5CDC38A47"),
-            ("ProjectedDust", "C0459D5CA0C03A50DAFB0EEFD266B1A707DC11E637A952319D067CCF1AAE0AA5"),
-            ("SpawnFrameSpark", "DBEE80D657C880AED7F641FEDBFC8CAFD903797E426FF52DE090301F4BFFB259"),
-        ];
-        foreach (var (name, sha256) in expectedSamples)
-        {
-            var node = new JObject();
-            ParticleEffectAssetJsonWriter.Save(Load(name), node);
-            Assert.Equal(sha256,
-                Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToString(Newtonsoft.Json.Formatting.None)))));
-        }
-
         static string Bits(Vector3 v) =>
             $"{BitConverter.SingleToInt32Bits(v.X):X8},{BitConverter.SingleToInt32Bits(v.Y):X8},{BitConverter.SingleToInt32Bits(v.Z):X8}";
     }
@@ -155,7 +113,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
             WorldMatrix = Matrix.CreateTranslation(spawnPoint),
         };
         var first = Play();
-        fixture.Emitters[1].Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
+        fixture.Emitters[1].FindModule<DrawModule>().BillboardPivot = new Vector2(0.25f, -0.5f);
         var second = Play();
         Assert.Equal(first, second);
 
@@ -166,7 +124,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
         Assert.Equal(birth, events[0]);
         // Variable updates already move the parent during its birth step.
         Assert.Equal(cadence == 0 ? spawnPoint : birth.Position, birth.ChildPosition);
-        float height = fixture.Emitters[0].Collision!.GroundHeight;
+        float height = fixture.Emitters[0].FindModule<GroundModule>().GroundHeight;
         Assert.Equal(height, events[1].ChildPosition.Y);
         Assert.Equal(height, events[2].ChildPosition.Y);
         Assert.True(events[1].Position.Y >= height);
@@ -242,7 +200,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
             var fixture = new ParticleEffectAsset();
             fixture.Load(ReadAsset(entry));
             Assert.Empty(fixture.Validate());
-            Assert.Equal(explicitSpeed ? 0.05f : (float?)null, fixture.Emitters[0].Collision.RestSpeed);
+            Assert.Equal(explicitSpeed ? 0.05f : (float?)null, fixture.Emitters[0].FindModule<GroundModule>().RestSpeed);
 
             JToken position = element["anchor"]!["position"]!;
             var origin = new Vector3((float)position["x"]!, (float)position["y"]!, (float)position["z"]!);

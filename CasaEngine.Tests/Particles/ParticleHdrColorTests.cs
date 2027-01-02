@@ -13,17 +13,15 @@ public sealed class ParticleHdrColorTests
     private static ParticleEffectAsset CreateAsset(ColorGradient start, ColorGradient lifetime, int rate = 0)
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { Duration = 100.0f, MaxParticles = 64 };
-        emitter.Emission.RateOverTime = rate;
-        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-        emitter.Shape.Radius = 1.0f;
-        emitter.Initial.Lifetime = FloatRange.Constant(2.0f);
-        emitter.Initial.Speed = new FloatRange(1.0f, 3.0f);
-        emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
-        emitter.Initial.StartColor = start;
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
-        emitter.Simulation.ColorOverLifetime = lifetime;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Duration = 100.0f, MaxParticles = 64 };
+        emitter.GetOrAddModule<RateModule>().Rate = rate;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 1.0f;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2.0f);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(1.0f, 3.0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        emitter.FindModule<ParticleModule>().StartColor = start;
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = lifetime;
         asset.Emitters.Add(emitter);
         return asset;
     }

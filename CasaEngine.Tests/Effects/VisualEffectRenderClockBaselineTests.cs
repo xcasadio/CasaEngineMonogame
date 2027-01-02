@@ -335,16 +335,15 @@ public sealed class VisualEffectRenderClockBaselineTests(ITestOutputHelper outpu
 
         internal static ParticleEmitterDefinition Emitter()
         {
-            var emitter = new ParticleEmitterDefinition { Duration = 10f, MaxParticles = 64 };
-            emitter.Emission.RateOverTime = 30f;
-            emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-            emitter.Shape.Radius = 0.5f;
-            emitter.Initial.Lifetime = new FloatRange(0.3f, 0.6f);
-            emitter.Initial.Speed = new FloatRange(0.5f, 1.5f);
-            emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
-            emitter.Initial.StartColor = ColorGradient.Constant(Microsoft.Xna.Framework.Color.White);
-            emitter.Simulation.Gravity = new Vector3(0f, -1f, 0f);
-            emitter.Simulation.GravityScale = 1f;
+            var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Duration = 10f, MaxParticles = 64 };
+            emitter.GetOrAddModule<RateModule>().Rate = 30f;
+            emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+            emitter.GetOrAddModule<ShapeModule>().Radius = 0.5f;
+            emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(0.3f, 0.6f);
+            emitter.FindModule<ParticleModule>().Speed = new FloatRange(0.5f, 1.5f);
+            emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+            emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Microsoft.Xna.Framework.Color.White);
+            emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -1f, 0f);
             return emitter;
         }
 

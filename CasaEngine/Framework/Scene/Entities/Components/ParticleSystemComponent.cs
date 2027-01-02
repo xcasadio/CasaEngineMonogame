@@ -159,7 +159,7 @@ public class ParticleSystemComponent : SceneComponent
 
             for (int emitterIndex = 0; emitterIndex < _particleEffectAsset.Emitters.Count; emitterIndex++)
             {
-                if (_particleEffectAsset.Emitters[emitterIndex].Renderer.AlwaysVisible)
+                if (_particleEffectAsset.Emitters[emitterIndex].Draw.AlwaysVisible)
                 {
                     return true;
                 }
@@ -600,14 +600,14 @@ public class ParticleSystemComponent : SceneComponent
             {
                 var emitter = instance.Emitters[i];
                 packets = checked(packets + emitter.Capacity);
-                if (emitter.Definition.Renderer.RenderMode == ParticleRenderMode.Mesh)
+                if (emitter.Draw.RenderMode == ParticleRenderMode.Mesh)
                 {
                     emitter.MeshResources ??= new ParticleMeshResources(emitter.Definition, assets);
                 }
                 else
                 {
                     quads = checked(quads + emitter.Capacity);
-                    if (emitter.Definition.Renderer.RenderMode == ParticleRenderMode.StretchedBillboard)
+                    if (emitter.Draw.RenderMode == ParticleRenderMode.StretchedBillboard)
                     {
                         explicitQuads = checked(explicitQuads + emitter.Capacity);
                     }
@@ -653,7 +653,7 @@ public class ParticleSystemComponent : SceneComponent
 
         foreach (var emitter in instance.Emitters)
         {
-            if (emitter.MeshResources != null && modelAssetIds.Contains(emitter.Definition.Renderer.ModelAssetId))
+            if (emitter.MeshResources != null && modelAssetIds.Contains(emitter.Draw.ModelAssetId))
             {
                 swaps.Add(new ParticleMeshSwap(emitter, new ParticleMeshResources(emitter.Definition, assets)));
             }
@@ -712,8 +712,10 @@ public class ParticleSystemComponent : SceneComponent
         for (int emitterIndex = 0; emitterIndex < particleEffectAsset.Emitters.Count; emitterIndex++)
         {
             ParticleEmitterDefinition emitter = particleEffectAsset.Emitters[emitterIndex];
-            float shapeRadius = CalculateShapeRadius(emitter.Shape);
-            float particleRadius = MathF.Max(emitter.Initial.Size.Max.X, emitter.Initial.Size.Max.Y) * 0.5f;
+            ParticleModule born = emitter.FindModule<ParticleModule>();
+            float shapeRadius = emitter.FindEnabled<ShapeModule>() is { } shape ? CalculateShapeRadius(shape) : 0.0f;
+            // Code may remove a fixed module from a definition that is already playing; building a runtime says so.
+            float particleRadius = born != null ? MathF.Max(born.Size.Max.X, born.Size.Max.Y) * 0.5f : 0.0f;
             float radius = MathF.Max(0.5f, shapeRadius + particleRadius);
             bounds.ExpandBy(new Vector3(-radius, -radius, -radius));
             bounds.ExpandBy(new Vector3(radius, radius, radius));
@@ -722,7 +724,7 @@ public class ParticleSystemComponent : SceneComponent
         return bounds;
     }
 
-    private static float CalculateShapeRadius(ParticleShapeModule shape)
+    private static float CalculateShapeRadius(ShapeModule shape)
     {
         return shape.ShapeType switch
         {

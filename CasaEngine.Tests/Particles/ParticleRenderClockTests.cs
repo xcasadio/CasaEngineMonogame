@@ -193,10 +193,10 @@ public sealed class ParticleRenderClockTests
             {
                 for (int index = 0; index < LocalEmitter; index++)
                 {
-                    asset.Emitters[index].Trail = new ParticleTrailModule
+                    asset.Emitters[index].Modules.Add(new RibbonModule
                     {
                         LifetimeSeconds = 0.15f, MaxPoints = 4, MinVertexDistance = 0f, Jitter = 0.05f, JitterIntervalSeconds = 0.05f, DieWithParticle = index == 0,
-                    };
+                    });
                 }
             });
             var steps = new List<List<string>>();

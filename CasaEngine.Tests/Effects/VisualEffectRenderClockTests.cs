@@ -947,7 +947,7 @@ public sealed class VisualEffectRenderClockTests
             asset.Emitters.Add(BaselineFixture.Emitter());
             if (space is { } simulationSpace)
             {
-                asset.Emitters[0].Simulation.SimulationSpace = simulationSpace;
+                asset.Emitters[0].SimulationSpace = simulationSpace;
             }
 
             return new VisualEffectParticlesElement { ParticleAssetId = Fixture.Add(asset, "puffs"), Anchor = anchor };

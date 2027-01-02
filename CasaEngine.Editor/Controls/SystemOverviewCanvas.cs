@@ -19,7 +19,33 @@ namespace CasaEngine.Editor.Controls;
 
 internal sealed class SystemOverviewCanvas : MGElement
 {
-    internal sealed record Row(Guid Id, string Label);
+    /// <summary>A row of a node: one that can be selected, or the heading of a section or of a group of rows.</summary>
+    internal enum RowKind
+    {
+        Item,
+        Section,
+        Group,
+    }
+
+    internal sealed record Row(Guid Id, string Label)
+    {
+        public RowKind Kind { get; init; }
+
+        /// <summary>A few words drawn at the right of the row.</summary>
+        public string? Summary { get; init; }
+
+        /// <summary>The state of the checkbox of the row, or null for a row without one.</summary>
+        public bool? Checked { get; init; }
+
+        /// <summary>A bullet in place of the checkbox: a row that is always there.</summary>
+        public bool IsFixed { get; init; }
+
+        public Action? Toggle { get; init; }
+
+        /// <summary>Opens what the Add button of a section offers, at the screen position given.</summary>
+        public Action<Point>? Add { get; init; }
+    }
+
     internal sealed record Node(Guid Id, string Label, Row[] Rows);
 
     private const float RootWidth = 210;
@@ -28,16 +54,36 @@ internal sealed class SystemOverviewCanvas : MGElement
     private const float HeaderHeight = 28;
     private const float RowHeight = 23;
     private const float NodeGap = 14;
+    private const float SectionHeight = 26;
+    private const float GroupHeight = 19;
+    private const float CheckboxSize = 11;
+    private const float CheckboxLeft = 10;
+    private const float MarkedLabelLeft = 30;
+    private const float AddPadding = 8;
+    private const string AddText = "+ Add Module";
     private const float FramePadding = 12;
 
     private readonly EffectDocumentSelection _selection;
     private readonly Action<Point> _releasePreviewInput;
-    private readonly struct LabelBounds(Guid id, string label, RectangleF bounds, bool isHeader)
+    private readonly struct LabelBounds
     {
-        public readonly Guid Id = id;
-        public readonly string Label = label;
-        public readonly RectangleF Bounds = bounds;
-        public readonly bool IsHeader = isHeader;
+        public Guid Id { get; init; }
+        public string Label { get; init; }
+        public RectangleF Bounds { get; init; }
+        public bool IsHeader { get; init; }
+        public RowKind Kind { get; init; }
+        public float LabelLeft { get; init; }
+        public string? Summary { get; init; }
+        public float SummaryLeft { get; init; }
+        public bool? Checked { get; init; }
+        public bool IsFixed { get; init; }
+        public Action? Toggle { get; init; }
+        public Action<Point>? Add { get; init; }
+
+        public RectangleF CheckboxBounds => new(Bounds.X + CheckboxLeft, Bounds.Y + (Bounds.Height - CheckboxSize) / 2, CheckboxSize, CheckboxSize);
+
+        public float AddWidth { get; init; }
+        public RectangleF AddBounds => new(Bounds.Right - AddWidth - 4, Bounds.Y + 3, AddWidth, Bounds.Height - 6);
     }
 
     private Node[] _nodes = [];
@@ -120,19 +166,20 @@ internal sealed class SystemOverviewCanvas : MGElement
         var font = textEngine.ResolveFont(new FontSpec(SelfOrParentWindow.Desktop.DefaultFontFamily, 13, CustomFontStyles.Normal));
         _font = font;
         var labels = new List<LabelBounds>();
-        AddLabel(rootId, rootLabel, 0, 0, RootWidth, HeaderHeight, isHeader: true);
+        AddHeader(rootId, rootLabel, 0, 0, RootWidth);
 
         float y = HeaderHeight + NodeGap;
         for (int i = 0; i < nodes.Length; i++)
         {
             var node = nodes[i];
-            AddLabel(node.Id, node.Label, NodeLeft, y, NodeWidth, HeaderHeight, isHeader: true);
+            AddHeader(node.Id, node.Label, NodeLeft, y, NodeWidth);
             y += HeaderHeight;
             for (int row = 0; row < node.Rows.Length; row++)
             {
                 var entry = node.Rows[row];
-                AddLabel(entry.Id, entry.Label, NodeLeft, y, NodeWidth, RowHeight, isHeader: false);
-                y += RowHeight;
+                float height = entry.Kind == RowKind.Section ? SectionHeight : entry.Kind == RowKind.Group ? GroupHeight : RowHeight;
+                AddRow(entry, y, height);
+                y += height;
             }
 
             y += NodeGap;
@@ -142,13 +189,47 @@ internal sealed class SystemOverviewCanvas : MGElement
         _labels = labels.ToArray();
         ApplyPendingFrame();
 
-        void AddLabel(Guid id, string label, float x, float top, float width, float height, bool isHeader)
+        void AddHeader(Guid id, string label, float x, float top, float width)
+            => labels.Add(new LabelBounds
+            {
+                Id = id,
+                Label = Fit(label, width - 18),
+                Bounds = new RectangleF(x, top, width, HeaderHeight),
+                IsHeader = true,
+                LabelLeft = 9,
+            });
+
+        void AddRow(Row entry, float top, float height)
+        {
+            float left = entry.Checked != null || entry.IsFixed ? MarkedLabelLeft : 9;
+            float addWidth = entry.Add != null && font.IsAvailable ? textEngine.MeasureText(font, AddText).X + 2 * AddPadding : 0;
+            float right = entry.Add != null ? addWidth + 12 : 9;
+            string? summary = entry.Summary == null ? null : Fit(entry.Summary, NodeWidth / 2);
+            float summaryWidth = summary == null || !font.IsAvailable ? 0 : textEngine.MeasureText(font, summary).X;
+            labels.Add(new LabelBounds
+            {
+                Id = entry.Id,
+                AddWidth = addWidth,
+                Label = Fit(entry.Label, NodeWidth - left - right - (summary == null ? 0 : summaryWidth + 10)),
+                Bounds = new RectangleF(NodeLeft, top, NodeWidth, height),
+                Kind = entry.Kind,
+                LabelLeft = left,
+                Summary = summary,
+                SummaryLeft = NodeWidth - 9 - summaryWidth,
+                Checked = entry.Checked,
+                IsFixed = entry.IsFixed,
+                Toggle = entry.Toggle,
+                Add = entry.Add,
+            });
+        }
+
+        string Fit(string label, float width)
         {
             label = label.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
-            if (font.IsAvailable && textEngine.MeasureText(font, label).X > width - 18)
+            if (font.IsAvailable && textEngine.MeasureText(font, label).X > width)
             {
                 const string suffix = "...";
-                float available = width - 18 - textEngine.MeasureText(font, suffix).X;
+                float available = width - textEngine.MeasureText(font, suffix).X;
                 int length = 0;
                 int end = label.Length;
                 while (length < end)
@@ -172,7 +253,7 @@ internal sealed class SystemOverviewCanvas : MGElement
                 label = label[..length] + suffix;
             }
 
-            labels.Add(new LabelBounds(id, label, new RectangleF(x, top, width, height), isHeader));
+            return label;
         }
     }
 
@@ -203,16 +284,54 @@ internal sealed class SystemOverviewCanvas : MGElement
             return Guid.Empty;
         }
 
-        Vector2 graphPosition = (layoutPosition.ToVector2() - LayoutBounds.Location.ToVector2() - _offset) / _zoom;
+        int index = IndexAt(ToGraph(layoutPosition));
+        return index < 0 ? Guid.Empty : _labels[index].Id;
+    }
+
+    /// <summary>Runs the checkbox or the Add button under a position; false when there is neither.</summary>
+    internal bool TryRunControl(Point layoutPosition, Point screenPosition)
+    {
+        if (!ActualLayoutBounds.Contains(layoutPosition))
+        {
+            return false;
+        }
+
+        Vector2 graphPosition = ToGraph(layoutPosition);
+        int index = IndexAt(graphPosition);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var label = _labels[index];
+        if (label.Toggle != null && label.CheckboxBounds.Contains(graphPosition))
+        {
+            label.Toggle();
+            return true;
+        }
+
+        if (label.Add != null && label.AddBounds.Contains(graphPosition))
+        {
+            label.Add(screenPosition);
+            return true;
+        }
+
+        return false;
+    }
+
+    private Vector2 ToGraph(Point layoutPosition) => (layoutPosition.ToVector2() - LayoutBounds.Location.ToVector2() - _offset) / _zoom;
+
+    private int IndexAt(Vector2 graphPosition)
+    {
         for (int i = 0; i < _labels.Length; i++)
         {
             if (_labels[i].Bounds.Contains(graphPosition))
             {
-                return _labels[i].Id;
+                return i;
             }
         }
 
-        return Guid.Empty;
+        return -1;
     }
 
     public override Thickness MeasureSelfOverride(Size availableSize, out Thickness sharedSize)
@@ -260,17 +379,62 @@ internal sealed class SystemOverviewCanvas : MGElement
                 continue;
             }
 
-            Color fill = _selection.IsSelectedOrAncestor(label.Id)
+            bool isSelected = label.Kind == RowKind.Item && _selection.IsSelectedOrAncestor(label.Id);
+            Color fill = isSelected
                 ? EditorThemePalette.AccentSelection
-                : label.IsHeader ? EditorThemePalette.PanelBorder : EditorThemePalette.ToolbarBackground;
+                : label.IsHeader || label.Kind == RowKind.Section ? EditorThemePalette.PanelBorder : EditorThemePalette.ToolbarBackground;
             args.Context.FillRectangle(origin, new RectangleF(start.X, start.Y, width, height), fill * args.Opacity);
             args.Context.StrokeLineSegment(origin, start, start + new Vector2(width, 0), border, 1);
+            if (isSelected && !label.IsHeader && label.Id == _selection.SelectedId)
+            {
+                args.Context.StrokeRectangle(origin, new RectangleF(start.X, start.Y, width, height),
+                    EditorThemePalette.InlineRenameBorder * args.Opacity, new Thickness(1));
+            }
+
+            if (label.Checked is { } isChecked)
+            {
+                var box = label.CheckboxBounds;
+                Vector2 corner = ToLayout(new Vector2(box.X, box.Y));
+                var bounds = new RectangleF(corner.X, corner.Y, box.Width * _zoom, box.Height * _zoom);
+                args.Context.StrokeRectangle(origin, bounds, Color.White * (0.8f * args.Opacity), new Thickness(1));
+                if (isChecked)
+                {
+                    float inset = 3 * _zoom;
+                    args.Context.FillRectangle(origin, new RectangleF(bounds.X + inset, bounds.Y + inset, bounds.Width - 2 * inset, bounds.Height - 2 * inset),
+                        Color.White * args.Opacity);
+                }
+            }
+            else if (label.IsFixed)
+            {
+                Vector2 dot = ToLayout(new Vector2(label.Bounds.X + CheckboxLeft + 3, label.Bounds.Y + label.Bounds.Height / 2 - 2));
+                args.Context.FillRectangle(origin, new RectangleF(dot.X, dot.Y, 5 * _zoom, 5 * _zoom), Color.White * (0.6f * args.Opacity));
+            }
+
+            if (label.Add != null)
+            {
+                var add = label.AddBounds;
+                Vector2 corner = ToLayout(new Vector2(add.X, add.Y));
+                args.Context.StrokeRectangle(origin, new RectangleF(corner.X, corner.Y, add.Width * _zoom, add.Height * _zoom),
+                    Color.White * (0.5f * args.Opacity), new Thickness(1));
+            }
+
             if (_font is { IsAvailable: true } font && _zoom >= 0.3f)
             {
                 float scale = font.ExactScale * _zoom;
-                var textPosition = origin + start + new Vector2(9 * _zoom, (height - font.LineHeight * _zoom) / 2)
-                    + font.DrawOrigin * scale;
-                args.DT.DrawTextViaEngine(font, label.Label, textPosition, Color.White * args.Opacity, font.DrawOrigin, scale);
+                var textOrigin = origin + start + new Vector2(0, (height - font.LineHeight * _zoom) / 2) + font.DrawOrigin * scale;
+                float opacity = args.Opacity * (label.Checked == false ? 0.5f : label.Kind == RowKind.Group ? 0.7f : 1f);
+                args.DT.DrawTextViaEngine(font, label.Label, textOrigin + new Vector2(label.LabelLeft * _zoom, 0), Color.White * opacity, font.DrawOrigin, scale);
+                if (label.Summary != null)
+                {
+                    args.DT.DrawTextViaEngine(font, label.Summary, textOrigin + new Vector2(label.SummaryLeft * _zoom, 0),
+                        Color.White * (0.6f * args.Opacity), font.DrawOrigin, scale);
+                }
+
+                if (label.Add != null)
+                {
+                    args.DT.DrawTextViaEngine(font, AddText, textOrigin + new Vector2((label.AddBounds.X - label.Bounds.X + AddPadding) * _zoom, 0),
+                        Color.White * args.Opacity, font.DrawOrigin, scale);
+                }
             }
         }
 
@@ -300,7 +464,11 @@ internal sealed class SystemOverviewCanvas : MGElement
         }
 
         FocusFromPointer(e.Position);
-        _selection.Select(HitTest(layoutPosition));
+        if (!TryRunControl(layoutPosition, e.Position))
+        {
+            _selection.Select(HitTest(layoutPosition));
+        }
+
         e.SetHandledBy(this, false);
     }
 

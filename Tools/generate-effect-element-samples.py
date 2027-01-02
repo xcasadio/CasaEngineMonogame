@@ -2,8 +2,9 @@
 """Generate the effect element samples of SkinnedAnimationSample (ADR-0410 to ADR-0412, ADR-0414 to ADR-0416, ADR-0568).
 
 Requires only Python's standard library. Every identifier is derived from the path of its file, so running the script again
-rewrites the same files and catalog entries. The effects are written in the layout of the engine serializer, so they are read
-and written back unchanged. The effects are:
+rewrites the same files and catalog entries. The effects are written in the layout of the engine serializer, so the .vfx are read and
+written back unchanged; the .particle keeps its older version: it loads and plays as written, and an editor save would write
+version 11. The effects are:
 - BackgroundSky.vfx: a sky and a turning tunnel in the background layer, that fade in and out behind the actor;
 - TextureFlow.vfx: two panels whose texture flows by an uv_offset track, at a constant speed then faster and faster;
 - MorphShapes.vfx: a shape that changes and holds, a waving grid, and a crystal that bursts while its colours change, from

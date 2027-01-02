@@ -1,5 +1,4 @@
-using CasaEngine.EditorServices.Particles;
-using CasaEngine.Framework.Particles;
+﻿using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Particles.Serialization;
@@ -13,7 +12,7 @@ namespace CasaEngine.Tests.Particles;
 /// <summary>The ribbon module in a version 8 file and its validation (ADR-0409).</summary>
 public sealed class ParticleTrailFormatTests
 {
-    private static readonly (string Key, Action<ParticleTrailModule> Set)[] Settings =
+    private static readonly (string Key, Action<RibbonModule> Set)[] Settings =
     {
         ("min_vertex_distance", trail => trail.MinVertexDistance = 0.2f),
         ("max_points", trail => trail.MaxPoints = 32),
@@ -42,17 +41,22 @@ public sealed class ParticleTrailFormatTests
         return gradient;
     }
 
-    private static ParticleEffectAsset Asset(ParticleTrailModule trail)
+    private static ParticleEffectAsset Asset(RibbonModule trail)
     {
         var asset = new ParticleEffectAsset();
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Comet", Trail = trail });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Comet" });
+        if (trail != null)
+        {
+            asset.Emitters[0].Modules.Add(trail);
+        }
+
         return asset;
     }
 
     private static JObject Save(ParticleEffectAsset asset)
     {
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
         return node;
     }
 
@@ -64,7 +68,8 @@ public sealed class ParticleTrailFormatTests
     {
         ParticleEffectAsset asset = Asset(null);
         JObject without = Save(asset);
-        asset.Emitters[0].Trail = new ParticleTrailModule();
+        asset.Emitters[0].Modules.RemoveAll(static module => module is RibbonModule);
+        asset.Emitters[0].Modules.Add(new RibbonModule());
         JObject with = Save(asset);
 
         Assert.Equal(2, (int)without["version"]!);
@@ -81,7 +86,7 @@ public sealed class ParticleTrailFormatTests
     [MemberData(nameof(SettingIndices))]
     public void EachSetting_IsWrittenAlone_AndReadBack(int index)
     {
-        var trail = new ParticleTrailModule { LifetimeSeconds = 0.3f, Width = 0.4f };
+        var trail = new RibbonModule { LifetimeSeconds = 0.3f, Width = 0.4f };
         Settings[index].Set(trail);
         ParticleEffectAsset asset = Asset(trail);
         Assert.Empty(asset.Validate());
@@ -92,14 +97,14 @@ public sealed class ParticleTrailFormatTests
         var loaded = new ParticleEffectAsset();
         loaded.Load(saved);
         Assert.True(JToken.DeepEquals(saved, Save(loaded)));
-        Assert.Equal(0.3f, loaded.Emitters[0].Trail.LifetimeSeconds);
-        Assert.Equal(0.4f, loaded.Emitters[0].Trail.Width);
+        Assert.Equal(0.3f, loaded.Emitters[0].FindModule<RibbonModule>().LifetimeSeconds);
+        Assert.Equal(0.4f, loaded.Emitters[0].FindModule<RibbonModule>().Width);
     }
 
     [Fact]
     public void TheModule_IsRefusedInAnOlderFile()
     {
-        JObject node = Save(Asset(new ParticleTrailModule()));
+        JObject node = Save(Asset(new RibbonModule()));
         node["version"] = 7;
 
         Assert.Equal("emitters[0].trail: requires particle version 8.", LoadError(node));
@@ -127,7 +132,7 @@ public sealed class ParticleTrailFormatTests
     [InlineData("draw_particle", "1", "draw_particle: expected true or false.")]
     public void ABadValue_IsRefusedWithItsPath(string key, string value, string message)
     {
-        JObject node = Save(Asset(new ParticleTrailModule()));
+        JObject node = Save(Asset(new RibbonModule()));
         var trail = (JObject)node["emitters"]![0]!["trail"]!;
         if (value == null)
         {
@@ -144,14 +149,14 @@ public sealed class ParticleTrailFormatTests
     [Fact]
     public void ItsSmoothing_IsWrittenWhole_AndReadBack()
     {
-        ParticleEffectAsset asset = Asset(new ParticleTrailModule { Smoothing = new RibbonSmoothing { MaxSegmentLength = 0.02f, MaxSubdivisions = 4 } });
+        ParticleEffectAsset asset = Asset(new RibbonModule { Smoothing = new RibbonSmoothing { MaxSegmentLength = 0.02f, MaxSubdivisions = 4 } });
         Assert.Empty(asset.Validate());
 
         JObject saved = Save(asset);
         Assert.Equal("""{"max_segment_length":0.02,"max_subdivisions":4}""", saved["emitters"]![0]!["trail"]!["smoothing"]!.ToString(Formatting.None));
         var loaded = new ParticleEffectAsset();
         loaded.Load(saved);
-        Assert.Equal((0.02f, 4), (loaded.Emitters[0].Trail.Smoothing.MaxSegmentLength, loaded.Emitters[0].Trail.Smoothing.MaxSubdivisions));
+        Assert.Equal((0.02f, 4), (loaded.Emitters[0].FindModule<RibbonModule>().Smoothing.MaxSegmentLength, loaded.Emitters[0].FindModule<RibbonModule>().Smoothing.MaxSubdivisions));
         Assert.True(JToken.DeepEquals(saved, Save(loaded)));
 
         saved["version"] = 7;
@@ -169,7 +174,7 @@ public sealed class ParticleTrailFormatTests
     [InlineData("{}", ".max_subdivisions: 500 ribbons of 32 points in 8 pieces make 128000 points, above the limit of 65536 for an emitter.")]
     public void ABadSmoothing_IsRefusedWithItsPath(string value, string message)
     {
-        ParticleEffectAsset asset = Asset(new ParticleTrailModule { MaxPoints = 32 });
+        ParticleEffectAsset asset = Asset(new RibbonModule { MaxPoints = 32 });
         asset.Emitters[0].MaxParticles = 500;
         JObject node = Save(asset);
         node["emitters"]![0]!["trail"]!["smoothing"] = JToken.Parse(value);
@@ -180,10 +185,10 @@ public sealed class ParticleTrailFormatTests
     [Fact]
     public void ARibbonThatOutlivesItsParticle_CountsTwiceInTheBudget()
     {
-        ParticleEffectAsset asset = Asset(new ParticleTrailModule { MaxPoints = 64 });
+        ParticleEffectAsset asset = Asset(new RibbonModule { MaxPoints = 64 });
         Assert.Empty(asset.Validate());
 
-        asset.Emitters[0].Trail.DieWithParticle = false;
+        asset.Emitters[0].FindModule<RibbonModule>().DieWithParticle = false;
         const string Message = "Emitter 'Comet' trail.max_points: 2000 ribbons of 64 points make 128000 points, above the limit of 65536 for an emitter.";
         Assert.Equal(Message, Assert.Single(asset.Validate()));
         Assert.Contains(Message, Assert.Throws<ArgumentException>(() => new ParticleEmitterRuntime(asset.Emitters[0])).Message);

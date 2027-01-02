@@ -19,9 +19,9 @@ internal static class ParticleRibbonExtractor
             throw new InvalidOperationException($"Emitter '{emitter.Definition.Name}': its ribbons need the quads of a renderer.");
         }
 
-        ParticleTrailModule trail = emitter.Definition.Trail;
-        ParticleRendererModule renderer = emitter.Definition.Renderer;
-        bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+        RibbonModule trail = emitter.Ribbon;
+        DrawModule renderer = emitter.Draw;
+        bool localSpace = emitter.Definition.SimulationSpace == ParticleSimulationSpace.Local;
         Vector3? widthAxis = trail.Alignment == RibbonAlignment.Axis
             ? Vector3.Normalize(Vector3.Transform(trail.WidthAxis, ParticleMeshResources.EmitterOrientation(worldMatrix)))
             : null;

@@ -28,18 +28,17 @@ public sealed class ParticleDirectionalForceTests
         return cases;
     }
 
-    private static ParticleForce Push(Vector3 direction, float strength, ParticleSimulationSpace space = Local)
-        => new() { Type = ParticleForceType.Directional, Axis = direction, Strength = FloatRange.Constant(strength), Space = space };
+    private static ForceModule Push(Vector3 direction, float strength, ParticleSimulationSpace space = Local)
+        => new DirectionalModule { Axis = direction, Strength = FloatRange.Constant(strength), Space = space };
 
-    private static ParticleEmitterDefinition Definition(ParticleSimulationSpace simulation, params ParticleForce[] forces)
+    private static ParticleEmitterDefinition Definition(ParticleSimulationSpace simulation, params ForceModule[] forces)
     {
-        var definition = new ParticleEmitterDefinition { Duration = 100f, MaxParticles = 32 };
-        definition.Emission.RateOverTime = 0f;
-        definition.Initial.Lifetime = FloatRange.Constant(100f);
-        definition.Initial.Speed = FloatRange.Constant(0f);
-        definition.Simulation.SimulationSpace = simulation;
-        definition.Simulation.Gravity = Vector3.Zero;
-        definition.Simulation.Forces.AddRange(forces);
+        var definition = new ParticleEmitterDefinition { Modules = { new RateModule() }, Duration = 100f, MaxParticles = 32 };
+        definition.GetOrAddModule<RateModule>().Rate = 0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(100f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+        definition.SimulationSpace = simulation;
+        definition.Modules.AddRange(forces);
         return definition;
     }
 
@@ -76,7 +75,7 @@ public sealed class ParticleDirectionalForceTests
     public void AConstantPush_GivesTheExactVelocityAndPosition_AtAnyCadence(int cadence, bool stepped, ParticleSimulationSpace simulation)
     {
         // The length of the axis and the centre are not read.
-        ParticleForce push = Push(new Vector3(3, 0, 0), 10f);
+        ForceModule push = Push(new Vector3(3, 0, 0), 10f);
         push.Center = new Vector3(5, 5, 5);
         ParticleEmitterRuntime runtime = Born(Definition(simulation, push), velocity: new Vector3(0, 2, 0));
         Play(runtime, cadence, cadence, stepped);
@@ -88,11 +87,11 @@ public sealed class ParticleDirectionalForceTests
     [MemberData(nameof(Clocks))]
     public void ARisingCurve_GivesTheExactVelocityAndPosition_AtAnyCadence(int cadence, bool stepped, ParticleSimulationSpace simulation)
     {
-        ParticleForce push = Push(Vector3.UnitZ, -6f, World);
+        ForceModule push = Push(Vector3.UnitZ, -6f, World);
         push.OverLifetime = FloatCurve.FadeIn();
         ParticleEmitterDefinition definition = Definition(simulation, push);
-        definition.Initial.Lifetime = FloatRange.Constant(2f);
-        definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.5f);
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2f);
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.5f);
         ParticleEmitterRuntime runtime = Born(definition);
         Play(runtime, cadence, cadence, stepped);
         Near(new Vector3(0, 0, -1.5f), runtime.GetParticle(0).Velocity);
@@ -105,11 +104,9 @@ public sealed class ParticleDirectionalForceTests
     public void WithAGravity_EachKeepsItsOwnIntegration(int cadence, bool stepped, ParticleSimulationSpace simulation)
     {
         ParticleEmitterDefinition falling = Definition(simulation);
-        falling.Simulation.Gravity = new Vector3(0, -10, 0);
-        falling.Simulation.GravityScale = 1f;
+        falling.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0, -10, 0);
         ParticleEmitterDefinition both = Definition(simulation, Push(Vector3.UnitX, 4f), Push(Vector3.Down, 10f, World));
-        both.Simulation.Gravity = falling.Simulation.Gravity;
-        both.Simulation.GravityScale = 1f;
+        both.GetOrAddModule<GravityModule>().Acceleration = falling.FindModule<GravityModule>().Acceleration;
         ParticleEmitterRuntime gravity = Born(falling);
         ParticleEmitterRuntime runtime = Born(both);
         Play(gravity, cadence, cadence, stepped);
@@ -204,7 +201,7 @@ public sealed class ParticleDirectionalForceTests
     public void ADragThatStopsAParticle_NeverMovesItBackwards()
     {
         ParticleEmitterDefinition definition = Definition(World, Push(Vector3.UnitX, 10f));
-        definition.Simulation.Drag = 30f;
+        definition.GetOrAddModule<DragModule>().Drag = 30f;
         ParticleEmitterRuntime runtime = Born(definition);
         Play(runtime, 5, 15);
         Assert.Equal(Vector3.Zero, runtime.GetParticle(0).Position);
@@ -213,7 +210,7 @@ public sealed class ParticleDirectionalForceTests
     [Fact]
     public void TheStrength_IsDrawnOncePerParticle()
     {
-        ParticleForce push = Push(Vector3.UnitX, 5f);
+        ForceModule push = Push(Vector3.UnitX, 5f);
         ParticleEmitterDefinition definition = Definition(World, push);
         var constant = new ParticleEmitterRuntime(definition, 3u);
         constant.Emit(32);
@@ -264,14 +261,13 @@ public sealed class ParticleDirectionalForceTests
             Assert.True(runtime.Particles.Average(particle => particle.Position.X) > 3f);
         }
 
-        static ParticleEmitterDefinition Debris(Vector3 gravity, float? restSpeed, params ParticleForce[] forces)
+        static ParticleEmitterDefinition Debris(Vector3 gravity, float? restSpeed, params ForceModule[] forces)
         {
             ParticleEmitterDefinition definition = Definition(World, forces);
-            definition.Simulation.Gravity = gravity;
-            definition.Simulation.GravityScale = 1f;
-            definition.Initial.Speed = new FloatRange(0f, 4f);
-            definition.Shape.ShapeType = ParticleShapeType.Sphere;
-            definition.Collision = new ParticleGroundCollisionModule { GroundHeight = 1f, Restitution = 0.6f, RestSpeed = restSpeed };
+            definition.GetOrAddModule<GravityModule>().Acceleration = gravity;
+            definition.FindModule<ParticleModule>().Speed = new FloatRange(0f, 4f);
+            definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+            definition.Modules.Add(new GroundModule { GroundHeight = 1f, Restitution = 0.6f, RestSpeed = restSpeed });
             return definition;
         }
 
@@ -288,7 +284,7 @@ public sealed class ParticleDirectionalForceTests
     [InlineData(World)]
     public void AStep_AllocatesNothing(ParticleSimulationSpace simulation)
     {
-        ParticleForce wind = Push(Vector3.UnitX, 3f, World);
+        ForceModule wind = Push(Vector3.UnitX, 3f, World);
         wind.OverLifetime = FloatCurve.Pulse();
         ParticleEmitterRuntime runtime = Born(Definition(simulation, wind, Push(Vector3.UnitY, 2f)), QuarterTurn);
         Play(runtime, 60);

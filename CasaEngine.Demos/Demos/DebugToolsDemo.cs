@@ -540,8 +540,8 @@ public sealed class DebugToolsDemo : Demo
     private static ParticleEffectAsset Enlarge(ParticleEffectAsset asset, float factor)
     {
         var emitter = asset.Emitters[0];
-        emitter.Initial.Size = new Vector2Range(emitter.Initial.Size.Min * factor, emitter.Initial.Size.Max * factor);
-        emitter.Initial.Speed = new FloatRange(emitter.Initial.Speed.Min * 1.5f, emitter.Initial.Speed.Max * 1.5f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(emitter.FindModule<ParticleModule>().Size.Min * factor, emitter.FindModule<ParticleModule>().Size.Max * factor);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(emitter.FindModule<ParticleModule>().Speed.Min * 1.5f, emitter.FindModule<ParticleModule>().Speed.Max * 1.5f);
         return asset;
     }
 

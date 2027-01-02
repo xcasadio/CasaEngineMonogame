@@ -1,4 +1,4 @@
-using CasaEngine.EditorServices.Particles;
+﻿using CasaEngine.EditorServices.Particles;
 using System.Reflection;
 using CasaEngine.Core.Math.Geometry;
 using CasaEngine.EditorServices.Effects;
@@ -35,21 +35,21 @@ public sealed class ParticleMeshTests
     {
         var source = new JObject();
         ParticleEffectAsset asset = CreateParticleAsset();
-        ParticleEffectAssetJsonWriter.Save(asset, source);
+        FixedGroupParticleDocument.Save(asset, source);
         Assert.Equal(3, (int)source["version"]!);
         Assert.Equal(3, (int)source["schema_version"]!);
         var loaded = new ParticleEffectAsset();
         loaded.Load(source);
-        Assert.Equal(ModelId, loaded.Emitters[0].Renderer.ModelAssetId);
-        Assert.Equal(ParticleRenderMode.Mesh, loaded.Emitters[0].Renderer.RenderMode);
-        Assert.Null(loaded.Emitters[0].Initial.MeshYawDegrees);
+        Assert.Equal(ModelId, loaded.Emitters[0].FindModule<DrawModule>().ModelAssetId);
+        Assert.Equal(ParticleRenderMode.Mesh, loaded.Emitters[0].FindModule<DrawModule>().RenderMode);
+        Assert.Null(loaded.Emitters[0].GetOrAddModule<MeshRotationModule>().YawDegrees);
 
         source["version"] = 2;
         Assert.Contains("emitters[0].renderer", Assert.Throws<JsonSerializationException>(() => loaded.Load(source)).Message);
         loaded.Emitters.Clear();
-        loaded.Emitters.Add(new ParticleEmitterDefinition());
+        loaded.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         var legacy = new JObject();
-        ParticleEffectAssetJsonWriter.Save(loaded, legacy);
+        FixedGroupParticleDocument.Save(loaded, legacy);
         Assert.Equal(2, (int)legacy["version"]!);
         Assert.Equal(2, (int)legacy["schema_version"]!);
         Assert.Null(legacy["emitters"]![0]!["renderer"]!["model_asset_id"]);
@@ -68,12 +68,12 @@ public sealed class ParticleMeshTests
         ParticleEmitterDefinition emitter = asset.Emitters[0];
         switch (option)
         {
-            case "flipbook": emitter.Renderer.Flipbook.Columns = 2; break;
-            case "mirroring": emitter.Flip.XProbability = 0.5f; break;
-            case "multiply": emitter.Renderer.BlendMode = ParticleBlendMode.Multiply; break;
-            case "depth write": emitter.Renderer.DepthWrite = true; break;
-            case "quad texture": emitter.Renderer.TextureAssetId = ModelId; break;
-            case "model_asset_id": emitter.Renderer.ModelAssetId = Guid.Empty; break;
+            case "flipbook": emitter.GetOrAddModule<FlipbookModule>().Columns = 2; break;
+            case "mirroring": emitter.GetOrAddModule<FlipModule>().XProbability = 0.5f; break;
+            case "multiply": emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Multiply; break;
+            case "depth write": emitter.FindModule<DrawModule>().DepthWrite = true; break;
+            case "quad texture": emitter.FindModule<DrawModule>().TextureAssetId = ModelId; break;
+            case "model_asset_id": emitter.FindModule<DrawModule>().ModelAssetId = Guid.Empty; break;
         }
         Assert.Contains(option switch
         {
@@ -85,7 +85,7 @@ public sealed class ParticleMeshTests
             Assert.Single(asset.Validate()), StringComparison.OrdinalIgnoreCase);
         var document = new JObject();
         ParticleEffectAssetJsonWriter.Save(asset, document);
-        Assert.Contains("emitters[0].renderer", Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(document)).Message);
+        Assert.Contains("emitters[0].modules[", Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(document)).Message);
     }
 
     [GpuFact]
@@ -99,8 +99,8 @@ public sealed class ParticleMeshTests
             var loader = new ModelLoader(model);
             ConfigureCatalog(harness.Manager, loader);
             var particles = CreateParticleAsset();
-            particles.Emitters[0].Initial.MeshYawDegrees = new DiscreteFloatRange(-90f, 30f, 7);
-            particles.Emitters[0].Renderer.BlendMode = ParticleBlendMode.Additive;
+            particles.Emitters[0].GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(-90f, 30f, 7);
+            particles.Emitters[0].FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
             Guid particleId = Guid.NewGuid();
             using var particleHandle = harness.Manager.Register(particleId, particles);
             var effect = new VisualEffectAsset { DurationSeconds = 3, Seed = 12345 };
@@ -176,8 +176,8 @@ public sealed class ParticleMeshTests
             ConfigureCatalog(assets, new ModelLoader(model));
             var asset = CreateParticleAsset();
             var definition = asset.Emitters[0];
-            definition.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
-            definition.Initial.Size = Vector2Range.Constant(new Vector2(2f, 10f));
+            definition.SimulationSpace = ParticleSimulationSpace.Local;
+            definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(2f, 10f));
             var runtime = new ParticleRuntimeInstance(asset);
             using var resources = new ParticleMeshResources(definition, assets);
             runtime.Emitters[0].MeshResources = resources;
@@ -199,10 +199,10 @@ public sealed class ParticleMeshTests
             AssertVector(new Vector3(2f, 4f, 4f), runtime.Bounds.Max - runtime.Bounds.Min);
             AssertKeptBoundsAreTheLivingOnes(runtime);
 
-            definition.Renderer.ModelAssetId = Guid.NewGuid();
+            definition.FindModule<DrawModule>().ModelAssetId = Guid.NewGuid();
             var error = Assert.Single(ParticlePreviewResources.Check(asset, assets));
             Assert.Contains(definition.Name, error);
-            Assert.Contains(definition.Renderer.ModelAssetId.ToString(), error);
+            Assert.Contains(definition.FindModule<DrawModule>().ModelAssetId.ToString(), error);
             runtime.Emitters[0].MeshResources = null;
             Assert.Contains(definition.Name,
                 Assert.Throws<InvalidOperationException>(() => ParticleRenderPacketExtractor.Extract(runtime, Vector3.Up, Color.White, packets)).Message);
@@ -223,9 +223,9 @@ public sealed class ParticleMeshTests
             ConfigureCatalog(assets, new ModelLoader(model));
             var asset = CreateParticleAsset();
             var definition = asset.Emitters[0];
-            definition.Simulation.SimulationSpace = space;
-            definition.Initial.Size = Vector2Range.Constant(new Vector2(4f));
-            definition.Initial.MeshAngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 90f));
+            definition.SimulationSpace = space;
+            definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(4f));
+            definition.GetOrAddModule<MeshRotationModule>().AngularVelocity = Vector3Range.Constant(new Vector3(0f, 0f, 90f));
             var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(3f, 2f, 1f) };
             using var resources = new ParticleMeshResources(definition, assets);
             runtime.Emitters[0].MeshResources = resources;
@@ -264,8 +264,8 @@ public sealed class ParticleMeshTests
             ConfigureCatalog(assets, new ModelLoader(model));
             var asset = CreateParticleAsset();
             var definition = asset.Emitters[0];
-            definition.Initial.Size = Vector2Range.Constant(new Vector2(4f));
-            definition.Simulation.SizeOverLifetime = FloatCurve.Constant(0.5f);
+            definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(4f));
+            definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(0.5f);
             var runtime = new ParticleRuntimeInstance(asset);
             using var resources = new ParticleMeshResources(definition, assets);
             runtime.Emitters[0].MeshResources = resources;
@@ -613,16 +613,16 @@ public sealed class ParticleMeshTests
     private static ParticleEffectAsset CreateParticleAsset()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { Name = "Trail Strip", MaxParticles = 1, Looping = false };
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Initial.Lifetime = FloatRange.Constant(2f);
-        emitter.Initial.Speed = FloatRange.Constant(0f);
-        emitter.Initial.Rotation = FloatRange.Constant(0f);
-        emitter.Initial.AngularVelocity = FloatRange.Constant(0f);
-        emitter.Emission.RateOverTime = 0f;
-        emitter.Emission.Bursts.Add(new ParticleBurst { CountMin = 1, CountMax = 1 });
-        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        emitter.Renderer.ModelAssetId = ModelId;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Trail Strip", MaxParticles = 1, Looping = false };
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(2f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+        emitter.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0f);
+        emitter.GetOrAddModule<RateModule>().Rate = 0f;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { CountMin = 1, CountMax = 1 });
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        emitter.FindModule<DrawModule>().ModelAssetId = ModelId;
         asset.Emitters.Add(emitter);
         return asset;
     }

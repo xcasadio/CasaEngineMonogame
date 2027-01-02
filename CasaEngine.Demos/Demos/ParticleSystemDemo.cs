@@ -166,41 +166,41 @@ public sealed class ParticleSystemDemo : Demo
         var asset = new ParticleEffectAsset { Name = "FireLoop_Minimal" };
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Fire Loop",
             Duration = 1.2f,
             Looping = true,
             MaxParticles = 128,
         };
 
-        emitter.Emission.RateOverTime = 23.0f;
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Shape.Radius = 0.28f;
-        emitter.Shape.AngleDegrees = 18.0f;
-        emitter.Initial.Lifetime = new FloatRange(0.55f, 0.95f);
-        emitter.Initial.Speed = new FloatRange(0.8f, 1.75f);
-        emitter.Initial.Rotation = new FloatRange(-0.4f, 0.4f);
-        emitter.Initial.AngularVelocity = new FloatRange(-1.2f, 1.2f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(0.14f, 0.2f), new Vector2(0.28f, 0.42f));
-        emitter.Initial.StartColor = CreateFireLoopStartColor();
+        emitter.GetOrAddModule<RateModule>().Rate = 23.0f;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 0.28f;
+        emitter.GetOrAddModule<ShapeModule>().AngleDegrees = 18.0f;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(0.55f, 0.95f);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(0.8f, 1.75f);
+        emitter.FindModule<ParticleModule>().Rotation = new FloatRange(-0.4f, 0.4f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = new FloatRange(-1.2f, 1.2f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.14f, 0.2f), new Vector2(0.28f, 0.42f));
+        emitter.FindModule<ParticleModule>().StartColor = CreateFireLoopStartColor();
         // World space: a particle's position is transformed by the entity's world matrix when it is born and simulated in
         // world coordinates afterwards, so it does not follow the entity. Each frame the velocity gains Gravity times
         // GravityScale; here that is upward (positive Y), which makes the flames rise.
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0.0f, 1.6f, 0.0f);
-        emitter.Simulation.GravityScale = 0.45f;
-        emitter.Simulation.Drag = 0.2f;
-        emitter.Simulation.SizeOverLifetime = CreateFireLoopSizeOverLifetime();
-        emitter.Simulation.AlphaOverLifetime = CreateFireLoopAlphaOverLifetime();
-        emitter.Simulation.VelocityOverLifetime = CreateFireLoopVelocityOverLifetime();
-        emitter.Simulation.ColorOverLifetime = CreateFireLoopColorOverLifetime();
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0.0f, 1.6f, 0.0f) * 0.45f;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.2f;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = CreateFireLoopSizeOverLifetime();
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = CreateFireLoopAlphaOverLifetime();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = CreateFireLoopVelocityOverLifetime();
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = CreateFireLoopColorOverLifetime();
         // Additive blending adds the colour to what is behind it, which suits light. Sorting by distance orders the quads
         // of this effect from far to near. RenderQueue orders the emitters of one effect only: two effects are drawn from the
         // farthest to the nearest, each as one object, and ParticleSystemComponent.DrawOrder comes before that distance (ADR-0590).
-        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
-        emitter.Renderer.Flipbook.FrameOverLifetime = CreateFireLoopFrameOverLifetime();
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
-        emitter.Renderer.RenderQueue = 3050;
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticleTextureAssetId;
+        emitter.GetOrAddModule<FlipbookModule>().FrameOverLifetime = CreateFireLoopFrameOverLifetime();
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().RenderQueue = 3050;
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -269,36 +269,36 @@ public sealed class ParticleSystemDemo : Demo
         var asset = new ParticleEffectAsset { Name = "Demo_SparkBurst" };
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Spark Burst",
             Duration = 0.8f,
             Looping = false,
             MaxParticles = 96,
         };
 
-        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 28, CountMax = 40 });
-        emitter.Shape.ShapeType = ParticleShapeType.Cone;
-        emitter.Shape.AngleDegrees = 38.0f;
-        emitter.Shape.EmitFromShell = true;
-        emitter.Initial.Lifetime = new FloatRange(0.25f, 0.65f);
-        emitter.Initial.Speed = new FloatRange(2.0f, 4.5f);
-        emitter.Initial.Rotation = new FloatRange(-MathHelper.Pi, MathHelper.Pi);
-        emitter.Initial.AngularVelocity = new FloatRange(-2.0f, 2.0f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(0.04f), new Vector2(0.09f));
-        emitter.Initial.StartColor = ColorGradient.White;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 28, CountMax = 40 });
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Cone;
+        emitter.GetOrAddModule<ShapeModule>().AngleDegrees = 38.0f;
+        emitter.GetOrAddModule<ShapeModule>().EmitFromShell = true;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(0.25f, 0.65f);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(2.0f, 4.5f);
+        emitter.FindModule<ParticleModule>().Rotation = new FloatRange(-MathHelper.Pi, MathHelper.Pi);
+        emitter.FindModule<ParticleModule>().AngularVelocity = new FloatRange(-2.0f, 2.0f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.04f), new Vector2(0.09f));
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.White;
         // Gravity points down here (negative Y), reduced by GravityScale, so the sparks are pulled down gently. Queue 3100
         // is the highest of the three effects, so the sparks are drawn last.
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0.0f, -9.8f, 0.0f);
-        emitter.Simulation.GravityScale = 0.18f;
-        emitter.Simulation.Drag = 0.08f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.FadeOut();
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Fire();
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.7f);
-        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
-        emitter.Renderer.RenderQueue = 3100;
-        emitter.Renderer.Layer = 1;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0.0f, -9.8f, 0.0f) * 0.18f;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.08f;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.FadeOut();
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Fire();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.7f);
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticleTextureAssetId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().RenderQueue = 3100;
+        emitter.FindModule<DrawModule>().Layer = 1;
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -313,39 +313,38 @@ public sealed class ParticleSystemDemo : Demo
         var asset = new ParticleEffectAsset { Name = "DustTrail_Minimal" };
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Dust Trail",
             Duration = 1.0f,
             Looping = true,
             MaxParticles = 96,
         };
 
-        emitter.Emission.RateOverTime = 16.0f;
-        emitter.Shape.ShapeType = ParticleShapeType.Circle;
-        emitter.Shape.Radius = 0.0f;
-        emitter.Shape.ArcDegrees = 140.0f;
-        emitter.Shape.RotationDegrees = new Vector3(90.0f, 180.0f, -70.0f);
-        emitter.Shape.DirectionFromAngle = true;
-        emitter.Initial.Lifetime = new FloatRange(0.5f, 0.8f);
-        emitter.Initial.Speed = new FloatRange(1.5f, 3.0f);
-        emitter.Initial.Rotation = FloatRange.Constant(0.0f);
-        emitter.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(0.2f, 0.2f), new Vector2(0.45f, 0.45f));
-        emitter.Initial.UniformSize = true;
-        emitter.Initial.VelocityAdd = new Vector3Range(new Vector3(0.0f, 0.6f, 0.0f), new Vector3(0.0f, 1.0f, 0.0f));
-        emitter.Initial.StartColor = ColorGradient.Constant(new Color(176, 156, 128, 204));
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0.0f;
-        emitter.Simulation.Damping = new Vector3(3.0f, 0.0f, 3.0f);
+        emitter.GetOrAddModule<RateModule>().Rate = 16.0f;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Circle;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 0.0f;
+        emitter.GetOrAddModule<ShapeModule>().ArcDegrees = 140.0f;
+        emitter.GetOrAddModule<ShapeModule>().RotationDegrees = new Vector3(90.0f, 180.0f, -70.0f);
+        emitter.GetOrAddModule<ShapeModule>().DirectionFromAngle = true;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(0.5f, 0.8f);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(1.5f, 3.0f);
+        emitter.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.2f, 0.2f), new Vector2(0.45f, 0.45f));
+        emitter.FindModule<ParticleModule>().UniformSize = true;
+        emitter.GetOrAddModule<AddVelocityModule>().Velocity = new Vector3Range(new Vector3(0.0f, 0.6f, 0.0f), new Vector3(0.0f, 1.0f, 0.0f));
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(new Color(176, 156, 128, 204));
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<DampingModule>().Damping = new Vector3(3.0f, 0.0f, 3.0f);
         var size = new FloatCurve();
         size.AddKey(0.0f, 0.5f);
         size.AddKey(1.0f, 1.4f);
-        emitter.Simulation.SizeOverLifetime = size;
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
-        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
-        emitter.Renderer.RenderQueue = 3000;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = size;
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticleTextureAssetId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Alpha;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().RenderQueue = 3000;
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -357,32 +356,32 @@ public sealed class ParticleSystemDemo : Demo
         var asset = new ParticleEffectAsset { Name = "Demo_SmokePuff" };
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Smoke Puff",
             Duration = 1.25f,
             Looping = false,
             MaxParticles = 64,
         };
 
-        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 12, CountMax = 18 });
-        emitter.Shape.ShapeType = ParticleShapeType.Cone;
-        emitter.Shape.AngleDegrees = 22.0f;
-        emitter.Initial.Lifetime = new FloatRange(0.75f, 1.35f);
-        emitter.Initial.Speed = new FloatRange(0.35f, 0.9f);
-        emitter.Initial.Rotation = new FloatRange(-0.4f, 0.4f);
-        emitter.Initial.AngularVelocity = new FloatRange(-0.45f, 0.45f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(0.18f), new Vector2(0.42f));
-        emitter.Initial.StartColor = ColorGradient.White;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0.0f, 0.55f, 0.0f);
-        emitter.Simulation.GravityScale = 0.3f;
-        emitter.Simulation.Drag = 0.25f;
-        emitter.Simulation.SizeOverLifetime = FloatCurve.Pulse();
-        emitter.Simulation.ColorOverLifetime = ColorGradient.Smoke();
-        emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.45f);
-        emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Alpha;
-        emitter.Renderer.SortMode = ParticleSortMode.Distance;
-        emitter.Renderer.RenderQueue = 3000;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 12, CountMax = 18 });
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Cone;
+        emitter.GetOrAddModule<ShapeModule>().AngleDegrees = 22.0f;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(0.75f, 1.35f);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(0.35f, 0.9f);
+        emitter.FindModule<ParticleModule>().Rotation = new FloatRange(-0.4f, 0.4f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = new FloatRange(-0.45f, 0.45f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.18f), new Vector2(0.42f));
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.White;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0.0f, 0.55f, 0.0f) * 0.3f;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.25f;
+        emitter.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Pulse();
+        emitter.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Smoke();
+        emitter.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(0.45f);
+        emitter.FindModule<DrawModule>().TextureAssetId = SoftParticleTextureAssetId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Alpha;
+        emitter.FindModule<DrawModule>().SortMode = ParticleSortMode.Distance;
+        emitter.FindModule<DrawModule>().RenderQueue = 3000;
         asset.Emitters.Add(emitter);
         return asset;
     }

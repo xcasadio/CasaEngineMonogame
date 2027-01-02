@@ -111,7 +111,7 @@ internal sealed class ParticleRenderSnapshot
         for (int emitterIndex = 0; emitterIndex < _particles.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = instance.Emitters[emitterIndex];
-            if (emitter.Definition.Simulation.SimulationSpace != ParticleSimulationSpace.Local)
+            if (emitter.Definition.SimulationSpace != ParticleSimulationSpace.Local)
             {
                 continue;
             }

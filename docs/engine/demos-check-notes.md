@@ -850,3 +850,8 @@ in one state, for a capture.
   always leave to the right and slightly up, faster and faster.
 - **State 8, smoothed ribbon (ADR-0418).** Check: both sides show the same fast circle with a point every sixth of a turn or so;
   on the left the ribbon has visible corners, on the right it is round, and both end at the same place.
+- **State 9, module stack (ADR-0656).** Check: on the left two spirals drawn at the same place differ only by the order of their
+  orbit and radial forces, white where they agree, green and pink where they part (the difference is small: a few pixels); in the
+  middle a second orbit module winds the yellow spiral tighter; on the right the radial module is switched off and the blue sparks
+  rise from their small circle. The same four emitters are in `Projects/SampleProject/Particles/Spiral_ModuleStack.particle`,
+  where the last two are switched off so that the emitters do not cover each other.

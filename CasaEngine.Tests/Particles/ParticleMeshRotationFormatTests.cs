@@ -1,5 +1,4 @@
-using CasaEngine.EditorServices.Particles;
-using CasaEngine.Framework.Particles;
+﻿using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Particles.Serialization;
@@ -17,12 +16,12 @@ public sealed class ParticleMeshRotationFormatTests
 
     private static readonly (string Path, Action<ParticleEmitterDefinition> Set)[] Settings =
     {
-        ("initial.mesh_rotation_degrees", emitter => emitter.Initial.MeshRotationDegrees = Range),
-        ("initial.mesh_angular_velocity", emitter => emitter.Initial.MeshAngularVelocity = Range),
-        ("simulation.mesh_angular_damping", emitter => emitter.Simulation.MeshAngularDamping = 0.5f),
-        ("simulation.mesh_angular_velocity_over_lifetime", emitter => emitter.Simulation.MeshAngularVelocityOverLifetime = FloatCurve.FadeOut()),
-        ("collision.angular_retention", emitter => emitter.Collision.AngularRetention = 0.25f),
-        ("renderer.mesh_alignment", emitter => emitter.Renderer.MeshAlignment = ParticleMeshAlignment.CameraPlane),
+        ("initial.mesh_rotation_degrees", emitter => emitter.GetOrAddModule<MeshRotationModule>().RotationDegrees = Range),
+        ("initial.mesh_angular_velocity", emitter => emitter.GetOrAddModule<MeshRotationModule>().AngularVelocity = Range),
+        ("simulation.mesh_angular_damping", emitter => emitter.GetOrAddModule<MeshRotationModule>().AngularDamping = 0.5f),
+        ("simulation.mesh_angular_velocity_over_lifetime", emitter => emitter.GetOrAddModule<MeshRotationModule>().AngularVelocityOverLife = FloatCurve.FadeOut()),
+        ("collision.angular_retention", emitter => emitter.FindModule<GroundModule>().AngularRetention = 0.25f),
+        ("renderer.mesh_alignment", emitter => emitter.FindModule<DrawModule>().MeshAlignment = ParticleMeshAlignment.CameraPlane),
     };
 
     public static TheoryData<int> SettingIndices => new(Enumerable.Range(0, Settings.Length));
@@ -30,10 +29,10 @@ public sealed class ParticleMeshRotationFormatTests
     private static ParticleEffectAsset Asset()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { Name = "Debris", Collision = new ParticleGroundCollisionModule() };
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        emitter.Renderer.ModelAssetId = new Guid("9362ae40-4662-4088-b112-b986ad9fa1d0");
+        var emitter = new ParticleEmitterDefinition { Name = "Debris", Modules = { new RateModule(), new GroundModule() } };
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        emitter.FindModule<DrawModule>().ModelAssetId = new Guid("9362ae40-4662-4088-b112-b986ad9fa1d0");
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -41,7 +40,7 @@ public sealed class ParticleMeshRotationFormatTests
     private static JObject Save(ParticleEffectAsset asset)
     {
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
         return node;
     }
 
@@ -82,8 +81,8 @@ public sealed class ParticleMeshRotationFormatTests
         ParticleEffectAsset asset = Asset();
         ParticleEmitterDefinition emitter = asset.Emitters[0];
         Settings[index].Set(emitter);
-        emitter.Renderer.RenderMode = ParticleRenderMode.Billboard;
-        emitter.Renderer.ModelAssetId = Guid.Empty;
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Billboard;
+        emitter.FindModule<DrawModule>().ModelAssetId = Guid.Empty;
         string key = Settings[index].Path.Split('.')[1];
 
         Assert.Equal($"Emitter 'Debris': {key} requires Mesh render mode.", Assert.Single(asset.Validate()));

@@ -250,7 +250,7 @@ public sealed class ParticleHdrColorGpuTests
             assets.Initialize(scene.Device);
             ConfigureCatalog(assets, model);
             ParticleEffectAsset asset = CreateMeshAsset();
-            asset.Emitters[0].Renderer.BlendMode = ParticleBlendMode.Subtractive;
+            asset.Emitters[0].FindModule<DrawModule>().BlendMode = ParticleBlendMode.Subtractive;
             using var resources = new ParticleMeshResources(asset.Emitters[0], assets);
             var colour = new Color(64, 128, 0, alpha);
             try
@@ -506,9 +506,9 @@ public sealed class ParticleHdrColorGpuTests
     internal static ParticleEffectAsset CreateMeshAsset()
     {
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { Name = "Hdr mesh", MaxParticles = 1, Looping = false };
-        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        emitter.Renderer.ModelAssetId = ModelId;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Hdr mesh", MaxParticles = 1, Looping = false };
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        emitter.FindModule<DrawModule>().ModelAssetId = ModelId;
         asset.Emitters.Add(emitter);
         return asset;
     }

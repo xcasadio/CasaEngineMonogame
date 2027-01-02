@@ -22,6 +22,8 @@ internal struct ParticleMeshState
 internal sealed class ParticleMeshMotion
 {
     private readonly ParticleEmitterDefinition _definition;
+    private readonly MeshRotationModule _rotation;
+    private readonly GroundModule _ground;
 
     /// <summary>One state per slot of the emitter; that of a dead particle is not read.</summary>
     public ParticleMeshState[] States { get; }
@@ -29,11 +31,13 @@ internal sealed class ParticleMeshMotion
     private ParticleMeshMotion(ParticleEmitterDefinition definition)
     {
         _definition = definition;
+        _rotation = definition.FindEnabled<MeshRotationModule>();
+        _ground = definition.FindEnabled<GroundModule>();
         States = new ParticleMeshState[definition.MaxParticles];
     }
 
     public static ParticleMeshMotion Create(ParticleEmitterDefinition definition)
-        => definition.Renderer.RenderMode == ParticleRenderMode.Mesh && definition.FirstMeshRotationKey != null
+        => definition.Draw.RenderMode == ParticleRenderMode.Mesh && definition.FirstMeshRotationKey != null
             ? new ParticleMeshMotion(definition)
             : null;
 
@@ -42,9 +46,9 @@ internal sealed class ParticleMeshMotion
     {
         ref ParticleMeshState state = ref States[particleIndex];
         state = default;
-        Vector3 start = _definition.Initial.MeshRotationDegrees.Sample(ref random);
+        Vector3 start = (_rotation?.RotationDegrees ?? default).Sample(ref random);
         state.Spin = Quaternion.Concatenate(ParticleMeshResources.Yaw(particle.MeshYawDegrees), VisualEffectRuntime.ComposeRotation(start));
-        state.AngularVelocity = _definition.Initial.MeshAngularVelocity.Sample(ref random) * (MathHelper.Pi / 180f);
+        state.AngularVelocity = (_rotation?.AngularVelocity ?? default).Sample(ref random) * (MathHelper.Pi / 180f);
     }
 
     /// <summary>
@@ -60,11 +64,11 @@ internal sealed class ParticleMeshMotion
             return;
         }
 
-        float angle = rate * seconds * _definition.Simulation.MeshAngularVelocityOverLifetime.Average(fromLife, toLife);
+        float angle = rate * seconds * (_rotation?.AngularVelocityOverLife.Average(fromLife, toLife) ?? 1f);
         state.Spin = Quaternion.Normalize(Quaternion.Concatenate(state.Spin, Quaternion.CreateFromAxisAngle(state.AngularVelocity / rate, angle)));
-        if (_definition.Simulation.MeshAngularDamping > 0f)
+        if (_rotation is { AngularDamping: > 0f })
         {
-            state.AngularVelocity *= MathF.Exp(-_definition.Simulation.MeshAngularDamping * seconds);
+            state.AngularVelocity *= MathF.Exp(-_rotation.AngularDamping * seconds);
         }
     }
 
@@ -80,7 +84,7 @@ internal sealed class ParticleMeshMotion
         }
         else if (touched)
         {
-            state.AngularVelocity *= _definition.Collision.AngularRetention;
+            state.AngularVelocity *= _ground.AngularRetention;
         }
     }
 

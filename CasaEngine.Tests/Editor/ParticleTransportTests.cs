@@ -40,8 +40,8 @@ public sealed class ParticleTransportTests : IDisposable
 
     private ParticleEffectAsset Load(bool looping)
     {
-        var emitter = new ParticleEmitterDefinition { Looping = looping, Duration = 0.5f };
-        emitter.Emission.RateOverTime = 60f;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Looping = looping, Duration = 0.5f };
+        emitter.GetOrAddModule<RateModule>().Rate = 60f;
         var asset = new ParticleEffectAsset { Name = "Transport", Seed = 7u };
         asset.Emitters.Add(emitter);
         _panel.LoadAsset(asset, Path.Combine(_projectDirectory, "transport.particle"));
@@ -62,7 +62,7 @@ public sealed class ParticleTransportTests : IDisposable
         Load(looping: false);
         _panel.TimelineDataChanged += () => throw new InvalidOperationException("the timeline broke");
 
-        bool applied = _panel.TryApplyPropertyValue("lifetimemin", "0.25", (_, _) => null, out string error);
+        bool applied = _panel.TryApplyPropertyValue("emitter0.duration", "0.25", out string error);
 
         Assert.False(applied);
         Assert.Contains("the timeline broke", error);

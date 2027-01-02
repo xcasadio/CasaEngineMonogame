@@ -23,7 +23,7 @@ public sealed class ParticleEmitterRuntime
     private int _stepsPerSecond;
     private int _stepIndex = -1;
     private ParticleRandom _random;
-    private readonly FixedParticleEmitterRuntimeModules _modules;
+    private readonly ParticleEmitterProgram _program;
 
     /// <summary>The ribbons of the particles (ADR-0409), or null for an emitter without them.</summary>
     internal ParticleTrails Trails { get; }
@@ -108,7 +108,14 @@ public sealed class ParticleEmitterRuntime
 
     public bool IsAlive => HasContent || (!IsEventTarget && PlaybackState != ParticlePlaybackState.Stopped);
 
-    public bool AlwaysVisible => Definition.Renderer.AlwaysVisible;
+    public bool AlwaysVisible => Draw.AlwaysVisible;
+
+    // The drawing modules of the stack, read once, when the runtime is built.
+    internal DrawModule Draw { get; }
+
+    internal FlipbookModule Flipbook { get; }
+
+    internal RibbonModule Ribbon { get; }
 
     public Matrix WorldMatrix { get; set; } = Matrix.Identity;
 
@@ -126,6 +133,10 @@ public sealed class ParticleEmitterRuntime
 
     public BoundingBox WorldBounds { get; private set; }
 
+    // The enabled emission modules of the stack, read once, when the runtime is built.
+    private readonly RateModule[] _rates;
+    private readonly BurstsModule[] _bursts;
+
     public ParticleEmitterRuntime(ParticleEmitterDefinition definition, uint randomSeed = 1u)
     {
         ArgumentNullException.ThrowIfNull(definition);
@@ -134,31 +145,41 @@ public sealed class ParticleEmitterRuntime
             throw new ArgumentOutOfRangeException(nameof(definition), "Emitter max particles must be greater than zero.");
         }
 
+        if (definition.GetStackError() is { } stackError)
+        {
+            throw new ArgumentException($"Emitter '{definition.Name}' {stackError}", nameof(definition));
+        }
+
         if (definition.GetCollisionConfigurationError() is { } collisionError)
         {
             throw new ArgumentException($"Emitter '{definition.Name}' collision: {collisionError}", nameof(definition));
         }
 
-        if (ParticleForce.GetConfigurationError(definition.Simulation.Forces) is { } forceError)
+        if (ForceModule.GetConfigurationError(definition.GetEnabled<ForceModule>()) is { } forceError)
         {
             throw new ArgumentException($"Emitter '{definition.Name}' {forceError}", nameof(definition));
         }
 
-        if ((definition.GetMeshRotationConfigurationError() ?? definition.Renderer.GetStretchConfigurationError()) is { } renderError)
+        if ((definition.GetMeshRotationConfigurationError() ?? definition.Draw.GetStretchConfigurationError()) is { } renderError)
         {
             throw new ArgumentException($"Emitter '{definition.Name}': {renderError}", nameof(definition));
         }
 
-        if (definition.Trail?.GetConfigurationError(definition.MaxParticles) is { } trailError)
+        if (definition.FindEnabled<RibbonModule>()?.GetConfigurationError(definition.MaxParticles) is { } trailError)
         {
             throw new ArgumentException($"Emitter '{definition.Name}' trail.{trailError}", nameof(definition));
         }
 
         Definition = definition;
-        _modules = new FixedParticleEmitterRuntimeModules(definition);
+        Draw = definition.Draw;
+        Flipbook = definition.FindEnabled<FlipbookModule>();
+        Ribbon = definition.FindEnabled<RibbonModule>();
+        _rates = definition.GetEnabled<RateModule>();
+        _bursts = definition.GetEnabled<BurstsModule>();
+        _program = new ParticleEmitterProgram(definition);
         _randomSeed = randomSeed == 0u ? 1u : randomSeed;
         _random = new ParticleRandom(_randomSeed);
-        Trails = definition.Trail is { } trail ? new ParticleTrails(trail, definition.MaxParticles, _randomSeed) : null;
+        Trails = Ribbon is { } trail ? new ParticleTrails(trail, definition.MaxParticles, _randomSeed) : null;
         Looping = definition.Looping;
         Particles = new Particle[definition.MaxParticles];
         _aliveParticleIndices = new int[definition.MaxParticles];
@@ -240,7 +261,7 @@ public sealed class ParticleEmitterRuntime
             TrySpawn(out int particleIndex);
             InitializeParticle(particleIndex);
             Particles[particleIndex].Position = position;
-            _modules.UpdateHeading(particleIndex, in Particles[particleIndex], 0f);
+            _program.UpdateHeading(particleIndex, in Particles[particleIndex], 0f);
             Trails?.Begin(particleIndex, in Particles[particleIndex]);
         }
         LastEmittedCount += born;
@@ -458,10 +479,10 @@ public sealed class ParticleEmitterRuntime
     internal ParticleMeshResources MeshResources { get; set; }
 
     /// <summary>The own rotation of each mesh particle, by slot (ADR-0408), or null for an emitter that does not use it.</summary>
-    internal ParticleMeshState[] MeshStates => _modules.MeshMotion?.States;
+    internal ParticleMeshState[] MeshStates => _program.MeshMotion?.States;
 
     /// <summary>How each particle moves, by slot, or null for an emitter that does not draw its particles along their motion.</summary>
-    internal ParticleHeading[] Headings => _modules.Headings;
+    internal ParticleHeading[] Headings => _program.Headings;
 
     public void UpdateBounds(Matrix worldMatrix) => UpdateBounds(worldMatrix, null);
 
@@ -490,8 +511,8 @@ public sealed class ParticleEmitterRuntime
 
         float extent = Trails.GetExtent();
         BoundingBox localBounds = Inflate(line, extent);
-        BoundingBox worldLine = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local ? line.Transform(worldMatrix) : line;
-        BoundingBox worldBounds = Inflate(worldLine, extent + MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset));
+        BoundingBox worldLine = Definition.SimulationSpace == ParticleSimulationSpace.Local ? line.Transform(worldMatrix) : line;
+        BoundingBox worldBounds = Inflate(worldLine, extent + MathF.Abs(cameraOffsetOverride ?? Draw.CameraOffset));
         local = hasBounds ? BoundingBox.CreateMerged(local, localBounds) : localBounds;
         world = hasBounds ? BoundingBox.CreateMerged(world, worldBounds) : worldBounds;
         return true;
@@ -511,14 +532,14 @@ public sealed class ParticleEmitterRuntime
         }
 
         BoundingBox bounds = BoundingBoxHelper.Create();
-        if (Definition.Renderer.RenderMode == ParticleRenderMode.Mesh)
+        if (Draw.RenderMode == ParticleRenderMode.Mesh)
         {
             if (MeshResources == null)
             {
                 return false;
             }
 
-            bool local = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+            bool local = Definition.SimulationSpace == ParticleSimulationSpace.Local;
             BoundingBox localBounds = BoundingBoxHelper.Create();
             Quaternion rotation = local ? ParticleMeshResources.EmitterOrientation(worldMatrix) : Quaternion.Identity;
             bool turns = MeshStates != null;
@@ -549,7 +570,7 @@ public sealed class ParticleEmitterRuntime
             {
                 return false;
             }
-            var cameraExtent = new Vector3(MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset));
+            var cameraExtent = new Vector3(MathF.Abs(cameraOffsetOverride ?? Draw.CameraOffset));
             bounds.Min -= cameraExtent;
             bounds.Max += cameraExtent;
             measuredWorld = bounds;
@@ -557,12 +578,12 @@ public sealed class ParticleEmitterRuntime
             return true;
         }
 
-        Vector2 pivot = Definition.Renderer.BillboardPivot;
-        ParticleRendererModule renderer = Definition.Renderer;
+        Vector2 pivot = Draw.BillboardPivot;
+        DrawModule renderer = Draw;
         bool stretched = renderer.RenderMode == ParticleRenderMode.StretchedBillboard;
         bool hasOwnWorldBounds = pivot != Vector2.Zero || stretched;
-        bool localSimulation = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
-        float cameraBias = hasOwnWorldBounds ? MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset) : 0f;
+        bool localSimulation = Definition.SimulationSpace == ParticleSimulationSpace.Local;
+        float cameraBias = hasOwnWorldBounds ? MathF.Abs(cameraOffsetOverride ?? Draw.CameraOffset) : 0f;
         BoundingBox billboardWorldBounds = BoundingBoxHelper.Create();
         for (int aliveIndex = 0; aliveIndex < aliveIndices.Length; aliveIndex++)
         {
@@ -605,7 +626,7 @@ public sealed class ParticleEmitterRuntime
     /// </summary>
     internal void TranslateWorldSpaceParticles(Vector3 offset)
     {
-        if (Definition.Simulation.SimulationSpace != ParticleSimulationSpace.World)
+        if (Definition.SimulationSpace != ParticleSimulationSpace.World)
         {
             return;
         }
@@ -644,7 +665,7 @@ public sealed class ParticleEmitterRuntime
     private int EmitContinuous(float previousActiveTime, float currentActiveTime)
     {
         float activeDeltaSeconds = GetActiveDeltaSeconds(previousActiveTime, currentActiveTime);
-        float scaledRate = Definition.Emission.RateOverTime * _emissionScale;
+        float scaledRate = SummedRate() * _emissionScale;
         if (activeDeltaSeconds <= 0.0f || scaledRate <= 0.0f)
         {
             return 0;
@@ -663,7 +684,7 @@ public sealed class ParticleEmitterRuntime
 
     private int EmitBursts(float previousActiveTime, float currentActiveTime)
     {
-        if (Definition.Emission.Bursts.Count == 0 || currentActiveTime < 0.0f)
+        if (_bursts.Length == 0 || currentActiveTime < 0.0f)
         {
             return 0;
         }
@@ -695,28 +716,43 @@ public sealed class ParticleEmitterRuntime
     private int EmitBurstsForCycle(float previousActiveTime, float currentActiveTime, float cycleStartTime, float duration)
     {
         int emittedCount = 0;
-        for (int burstIndex = 0; burstIndex < Definition.Emission.Bursts.Count; burstIndex++)
+        foreach (BurstsModule module in _bursts)
         {
-            ParticleBurst burst = Definition.Emission.Bursts[burstIndex];
-            if (burst.Time < 0.0f || burst.Time > duration)
+            List<ParticleBurst> bursts = module.Bursts;
+            for (int burstIndex = 0; burstIndex < bursts.Count; burstIndex++)
             {
-                continue;
-            }
+                ParticleBurst burst = bursts[burstIndex];
+                if (burst.Time < 0.0f || burst.Time > duration)
+                {
+                    continue;
+                }
 
-            float triggerTime = cycleStartTime + burst.Time;
-            if (!ShouldTriggerBurst(previousActiveTime, currentActiveTime, triggerTime))
-            {
-                continue;
-            }
+                float triggerTime = cycleStartTime + burst.Time;
+                if (!ShouldTriggerBurst(previousActiveTime, currentActiveTime, triggerTime))
+                {
+                    continue;
+                }
 
-            int scaledCount = (int)(burst.SampleCount(ref _random) * _emissionScale);
-            if (scaledCount > 0)
-            {
-                emittedCount += EmitParticles(scaledCount);
+                int scaledCount = (int)(burst.SampleCount(ref _random) * _emissionScale);
+                if (scaledCount > 0)
+                {
+                    emittedCount += EmitParticles(scaledCount);
+                }
             }
         }
 
         return emittedCount;
+    }
+
+    private float SummedRate()
+    {
+        float rate = 0.0f;
+        foreach (RateModule module in _rates)
+        {
+            rate += module.Rate;
+        }
+
+        return rate;
     }
 
     private float GetActiveDeltaSeconds(float previousActiveTime, float currentActiveTime)
@@ -790,7 +826,7 @@ public sealed class ParticleEmitterRuntime
 
     private int EmitContinuousStep(int activeStep, int stepsPerSecond)
     {
-        double rate = Definition.Emission.RateOverTime * (double)_emissionScale;
+        double rate = SummedRate() * (double)_emissionScale;
         if (rate <= 0.0)
         {
             return 0;
@@ -804,30 +840,34 @@ public sealed class ParticleEmitterRuntime
     private int EmitBurstsStep(int cycleStep, int cycleLength, int stepsPerSecond)
     {
         int emittedCount = 0;
-        for (int burstIndex = 0; burstIndex < Definition.Emission.Bursts.Count; burstIndex++)
+        foreach (BurstsModule module in _bursts)
         {
-            ParticleBurst burst = Definition.Emission.Bursts[burstIndex];
-            if (burst.Time < 0.0f || burst.Time > Definition.Duration)
+            List<ParticleBurst> bursts = module.Bursts;
+            for (int burstIndex = 0; burstIndex < bursts.Count; burstIndex++)
             {
-                continue;
-            }
+                ParticleBurst burst = bursts[burstIndex];
+                if (burst.Time < 0.0f || burst.Time > Definition.Duration)
+                {
+                    continue;
+                }
 
-            double burstStep = Math.Round(burst.Time * (double)stepsPerSecond, MidpointRounding.AwayFromZero);
-            if (cycleLength > 0 && (burst.Time == Definition.Duration || burstStep >= cycleLength))
-            {
-                // A burst at the cycle boundary still belongs to the cycle that ends there.
-                burstStep = cycleLength - 1;
-            }
+                double burstStep = Math.Round(burst.Time * (double)stepsPerSecond, MidpointRounding.AwayFromZero);
+                if (cycleLength > 0 && (burst.Time == Definition.Duration || burstStep >= cycleLength))
+                {
+                    // A burst at the cycle boundary still belongs to the cycle that ends there.
+                    burstStep = cycleLength - 1;
+                }
 
-            if (burstStep != cycleStep)
-            {
-                continue;
-            }
+                if (burstStep != cycleStep)
+                {
+                    continue;
+                }
 
-            int scaledCount = (int)(burst.SampleCount(ref _random) * _emissionScale);
-            if (scaledCount > 0)
-            {
-                emittedCount += EmitParticles(scaledCount);
+                int scaledCount = (int)(burst.SampleCount(ref _random) * _emissionScale);
+                if (scaledCount > 0)
+                {
+                    emittedCount += EmitParticles(scaledCount);
+                }
             }
         }
 
@@ -837,27 +877,44 @@ public sealed class ParticleEmitterRuntime
     private void SimulateStep(int stepsPerSecond)
     {
         Trails?.AdvanceTime(1.0 / stepsPerSecond);
-        _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
+        _program.BeginStep(WorldMatrix, WorldEmissionRotation);
+        float elapsedSeconds = 1.0f / stepsPerSecond;
+        _program.Accumulate(Particles, AliveParticleIndices, elapsedSeconds, stepsPerSecond);
         int aliveIndex = 0;
         while (aliveIndex < _aliveCount)
         {
             int particleIndex = _aliveParticleIndices[aliveIndex];
             ref Particle particle = ref Particles[particleIndex];
-            bool alive = _modules.UpdateStep(ref particle, stepsPerSecond, ref _random, out var contact, particleIndex);
+            bool alive = _program.AdvanceStep(ref particle, particleIndex, stepsPerSecond, ref _random, out var contact);
             if (CapturedEvents is { } captured)
             {
                 CaptureSimulationEvents(captured, particle.Position, alive, contact);
             }
             if (alive)
             {
-                Trails?.Follow(particleIndex, in particle);
                 aliveIndex++;
                 continue;
             }
 
             Kill(particleIndex);
         }
-        Trails?.DropFaded();
+        FinishSimulation(elapsedSeconds, stepsPerSecond);
+    }
+
+    private void FinishSimulation(float elapsedSeconds, int stepsPerSecond)
+    {
+        _program.Finish(Particles, AliveParticleIndices, elapsedSeconds, stepsPerSecond);
+        if (Trails == null)
+        {
+            return;
+        }
+
+        // Last, from where every pass left the particles, and in the order of the living ones.
+        foreach (int particleIndex in AliveParticleIndices)
+        {
+            Trails.Follow(particleIndex, in Particles[particleIndex]);
+        }
+        Trails.DropFaded();
     }
 
     /// <summary>A duration in seconds as a number of steps, moved to the whole step it lies within 1e-6 s of.</summary>
@@ -892,13 +949,13 @@ public sealed class ParticleEmitterRuntime
     private void InitializeParticle(int particleIndex)
     {
         ref Particle particle = ref Particles[particleIndex];
-        _modules.Initialize(WorldMatrix, WorldEmissionRotation, WorldInitialVelocityRotation, ref _random, ref particle);
+        _program.Initialize(WorldMatrix, WorldEmissionRotation, WorldInitialVelocityRotation, ref _random, ref particle);
         if (Headings != null)
         {
             // Its orbits and radial forces give the motion of a particle from its birth: their centres must be in place.
-            _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
+            _program.BeginStep(WorldMatrix, WorldEmissionRotation);
         }
-        _modules.DrawParallelState(particleIndex, in particle, ref _random);
+        _program.DrawParallelState(particleIndex, in particle, ref _random);
         if (_stepsPerSecond > 0)
         {
             particle.LifeSteps = StepsForLifetime(particle.Lifetime, _stepsPerSecond);
@@ -912,7 +969,8 @@ public sealed class ParticleEmitterRuntime
     private void SimulateParticles(float elapsedSeconds)
     {
         Trails?.AdvanceTime(elapsedSeconds);
-        _modules.BeginStep(WorldMatrix, WorldEmissionRotation);
+        _program.BeginStep(WorldMatrix, WorldEmissionRotation);
+        _program.Accumulate(Particles, AliveParticleIndices, elapsedSeconds, 0);
         int aliveIndex = 0;
         while (aliveIndex < _aliveCount)
         {
@@ -922,13 +980,13 @@ public sealed class ParticleEmitterRuntime
                 aliveIndex++;
             }
         }
-        Trails?.DropFaded();
+        FinishSimulation(elapsedSeconds, 0);
     }
 
     private bool SimulateParticle(int particleIndex, float elapsedSeconds)
     {
         ref Particle particle = ref Particles[particleIndex];
-        bool alive = _modules.Update(ref particle, elapsedSeconds, ref _random, out var contact, particleIndex);
+        bool alive = _program.Advance(ref particle, particleIndex, elapsedSeconds, ref _random, out var contact);
         if (CapturedEvents is { } captured)
         {
             CaptureSimulationEvents(captured, particle.Position, alive, contact);
@@ -938,7 +996,6 @@ public sealed class ParticleEmitterRuntime
             Kill(particleIndex);
             return false;
         }
-        Trails?.Follow(particleIndex, in particle);
         return true;
     }
 
@@ -956,16 +1013,16 @@ public sealed class ParticleEmitterRuntime
     }
 
     private Vector3 ToWorld(Vector3 position)
-        => Definition.Simulation.SimulationSpace == ParticleSimulationSpace.World ? position : Vector3.Transform(position, WorldMatrix);
+        => Definition.SimulationSpace == ParticleSimulationSpace.World ? position : Vector3.Transform(position, WorldMatrix);
 
     /// <summary>
     /// The cell of the sheet a particle shows at <paramref name="ageSeconds"/>: the frame of the sequence, after
     /// <paramref name="row"/> whole rows in a single row animation (ADR-0384).
     /// </summary>
-    internal static int ResolveFlipbookFrame(ParticleFlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime, int row = 0)
+    internal static int ResolveFlipbookFrame(FlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime, int row = 0)
         => RowCell(flipbook, row, ResolveSequenceFrame(flipbook, startFrame, ageSeconds, normalizedLifetime));
 
-    private static int ResolveSequenceFrame(ParticleFlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime)
+    private static int ResolveSequenceFrame(FlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime)
     {
         if (flipbook == null)
         {
@@ -997,10 +1054,10 @@ public sealed class ParticleEmitterRuntime
     /// first (to 1e-9), otherwise the frame curve at the normalized lifetime; after <paramref name="row"/> whole rows in a single
     /// row animation (ADR-0384).
     /// </summary>
-    internal static int ResolveFlipbookFrameStep(ParticleFlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime, int row = 0)
+    internal static int ResolveFlipbookFrameStep(FlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime, int row = 0)
         => RowCell(flipbook, row, ResolveSequenceFrameStep(flipbook, startFrame, ageSteps, stepsPerSecond, normalizedLifetime));
 
-    private static int ResolveSequenceFrameStep(ParticleFlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime)
+    private static int ResolveSequenceFrameStep(FlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime)
     {
         if (flipbook == null)
         {
@@ -1024,12 +1081,12 @@ public sealed class ParticleEmitterRuntime
     }
 
     // A single row plays the frames of one row: the cell is row × columns + frame. The whole sheet ignores the row.
-    private static int RowCell(ParticleFlipbookModule flipbook, int row, int frame)
+    private static int RowCell(FlipbookModule flipbook, int row, int frame)
         => flipbook?.Animation == ParticleFlipbookAnimation.SingleRow
             ? Math.Clamp(row, 0, Math.Max(1, flipbook.Rows) - 1) * Math.Max(1, flipbook.Columns) + frame
             : frame;
 
-    private static int ResolveFlipbookFrameFromCurve(ParticleFlipbookModule flipbook, int frameCount, int startFrameOffset, float normalizedLifetime)
+    private static int ResolveFlipbookFrameFromCurve(FlipbookModule flipbook, int frameCount, int startFrameOffset, float normalizedLifetime)
     {
         float curveValue = flipbook.FrameOverLifetime?.Evaluate(normalizedLifetime) ?? 0.0f;
         if (float.IsNaN(curveValue) || float.IsInfinity(curveValue))

@@ -145,12 +145,18 @@ internal sealed class ParticleTimelinePanel : ITimelineContextMenuProvider
         for (int i = 0; i < asset.Emitters.Count; i++)
         {
             int index = i;
-            if (track.Id == document.GetBurstTrackId(index))
+            for (int m = -1; m < asset.Emitters[index].Modules.Count; m++)
             {
+                int module = m;
+                if (track.Id != document.GetBurstTrackId(index, module))
+                {
+                    continue;
+                }
+
                 var menu = new MGContextMenu(_root.SelfOrParentWindow, string.Empty);
                 if (item == null)
                 {
-                    menu.AddButton("Add burst here", _ => Report(document.EditTimelineBurst(index, null, cursorTime)));
+                    menu.AddButton("Add burst here", _ => Report(document.EditTimelineBurst(index, module, null, cursorTime)));
                 }
                 else
                 {
@@ -174,6 +180,11 @@ internal sealed class ParticleTimelinePanel : ITimelineContextMenuProvider
             if (track.Id == document.Selection.Entries[i].Id)
             {
                 Guid curve = document.GetLifetimeCurveId(i);
+                if (curve == Guid.Empty)
+                {
+                    return null;
+                }
+
                 var menu = new MGContextMenu(_root.SelfOrParentWindow, string.Empty);
                 menu.AddButton("Open Size Curve in Inspector (0–1)", _ => Select(curve));
                 return menu;
@@ -186,7 +197,7 @@ internal sealed class ParticleTimelinePanel : ITimelineContextMenuProvider
     {
         if (ReferenceEquals(Timeline.FindItem(item.Id), item) && item.Source is ParticleTimelineProjection.Address { BurstIndex: >= 0 } address)
         {
-            Report(Document!.EditTimelineBurst(address.EmitterIndex, address.BurstIndex, time));
+            Report(Document!.EditTimelineBurst(address.EmitterIndex, address.ModuleIndex, address.BurstIndex, time));
         }
     }
 
@@ -202,7 +213,7 @@ internal sealed class ParticleTimelinePanel : ITimelineContextMenuProvider
     {
         if (ReferenceEquals(Timeline.FindItem(item.Id), item) && item.Source is ParticleTimelineProjection.Address { BurstIndex: >= 0 } address)
         {
-            Document!.RemoveBurst(address.EmitterIndex, address.BurstIndex);
+            Document!.RemoveBurst(address.EmitterIndex, address.ModuleIndex, address.BurstIndex);
         }
     }
 

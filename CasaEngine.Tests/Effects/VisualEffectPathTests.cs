@@ -272,8 +272,8 @@ public sealed partial class VisualEffectRuntimeTests
         var fixture = new Fixture();
         CutsceneDirector director = fixture.Director();
         ParticleEmitterDefinition emitter = Emitter(Rate);
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
         VisualEffectParticlesElement particles = fixture.Particles(emitter);
         particles.EndAnchor = At(8f);
         particles.Path = new EffectPathData { Orient = EffectPathOrientation.Along };

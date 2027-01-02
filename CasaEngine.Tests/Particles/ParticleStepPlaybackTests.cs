@@ -39,7 +39,7 @@ public class ParticleStepPlaybackTests
     public void StepExact_Lifetime8Steps_DiesAfterEightSteps()
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 8.0f / 15.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
 
@@ -59,11 +59,11 @@ public class ParticleStepPlaybackTests
     public void StepExact_Flipbook7_5Fps_FramesOverNineSteps()
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 9.0f / 15.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
-        definition.Renderer.Flipbook.Columns = 5;
-        definition.Renderer.Flipbook.Rows = 1;
-        definition.Renderer.Flipbook.FrameCount = 5;
-        definition.Renderer.Flipbook.FramesPerSecond = 7.5f;
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.GetOrAddModule<FlipbookModule>().Columns = 5;
+        definition.GetOrAddModule<FlipbookModule>().Rows = 1;
+        definition.GetOrAddModule<FlipbookModule>().FrameCount = 5;
+        definition.GetOrAddModule<FlipbookModule>().FramesPerSecond = 7.5f;
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
         int[] expected = { 0, 0, 1, 1, 2, 2, 3, 3, 4 };
@@ -83,7 +83,7 @@ public class ParticleStepPlaybackTests
     public void StepExact_BurstAtZero_BornAtStepZero()
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 9.0f / 15.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
 
@@ -105,7 +105,7 @@ public class ParticleStepPlaybackTests
     public void StepExact_BurstAtLaterTime_LeavesAtTheRoundedStep()
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 100.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 4.0f / 15.0f, CountMin = 3, CountMax = 3 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 4.0f / 15.0f, CountMin = 3, CountMax = 3 });
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
 
@@ -124,7 +124,7 @@ public class ParticleStepPlaybackTests
     {
         // 0.1 s at 15 steps per second is 1.5 steps: the burst at 0.1 s rounds to step 2, past the step the emitter stops at.
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 0.1f, lifetime: 100.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.1f, CountMin = 2, CountMax = 2 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.1f, CountMin = 2, CountMax = 2 });
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
 
@@ -142,7 +142,7 @@ public class ParticleStepPlaybackTests
     {
         // 1.4 steps: the burst at the duration rounds to step 1, and the emitter stops at step 2.
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 1.4f / 15.0f, lifetime: 100.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 1.4f / 15.0f, CountMin = 1, CountMax = 1 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 1.4f / 15.0f, CountMin = 1, CountMax = 1 });
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
 
@@ -160,7 +160,7 @@ public class ParticleStepPlaybackTests
         // so it leaves at the last step of its own cycle instead of being dropped.
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 14.4f / 15.0f, lifetime: 0.1f);
         definition.Looping = true;
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 13.6f / 15.0f, CountMin = 1, CountMax = 1 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 13.6f / 15.0f, CountMin = 1, CountMax = 1 });
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
 
@@ -182,8 +182,8 @@ public class ParticleStepPlaybackTests
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 4.0f / Cadence, lifetime: 100.0f);
         definition.Looping = true;
         definition.StartDelay = 1.0f / Cadence;
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = definition.Duration, CountMin = 2, CountMax = 2 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = definition.Duration, CountMin = 2, CountMax = 2 });
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
 
@@ -233,7 +233,7 @@ public class ParticleStepPlaybackTests
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 4.0f / 15.0f, lifetime: 2.0f / 15.0f);
         definition.Looping = true;
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
 
@@ -269,7 +269,7 @@ public class ParticleStepPlaybackTests
     public void Step_StoppedEmitter_StillAgesTheParticlesThatAreAlive()
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 3.0f / 15.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 2, CountMax = 2 });
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 2, CountMax = 2 });
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
         emitter.Step(Cadence);
@@ -300,8 +300,8 @@ public class ParticleStepPlaybackTests
     public void Step_ParticlesMoveByOneStepOfTimePerStep()
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 100.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
-        definition.Initial.Speed = FloatRange.Constant(3.0f);
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(3.0f);
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
         emitter.Step(Cadence);
@@ -341,11 +341,11 @@ public class ParticleStepPlaybackTests
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 30.0f, duration: 5.0f, lifetime: 0.4f);
         definition.Looping = true;
-        definition.Renderer.Flipbook.Columns = 4;
-        definition.Renderer.Flipbook.Rows = 1;
-        definition.Renderer.Flipbook.FrameCount = 4;
-        definition.Renderer.Flipbook.FramesPerSecond = 7.5f;
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.2f, CountMin = 1, CountMax = 3 });
+        definition.GetOrAddModule<FlipbookModule>().Columns = 4;
+        definition.GetOrAddModule<FlipbookModule>().Rows = 1;
+        definition.GetOrAddModule<FlipbookModule>().FrameCount = 4;
+        definition.GetOrAddModule<FlipbookModule>().FramesPerSecond = 7.5f;
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.2f, CountMin = 1, CountMax = 3 });
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(definition);
         var instance = new ParticleRuntimeInstance(asset);
@@ -385,9 +385,9 @@ public class ParticleStepPlaybackTests
     private static Vector3 RunAndReadFirstParticle(uint seed)
     {
         ParticleEmitterDefinition definition = CreateDefinition(rate: 15.0f, duration: 5.0f, lifetime: 100.0f);
-        definition.Shape.ShapeType = ParticleShapeType.Sphere;
-        definition.Shape.Radius = 2.0f;
-        definition.Initial.Speed = new FloatRange(1.0f, 4.0f);
+        definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        definition.GetOrAddModule<ShapeModule>().Radius = 2.0f;
+        definition.FindModule<ParticleModule>().Speed = new FloatRange(1.0f, 4.0f);
         var asset = new ParticleEffectAsset { Seed = seed };
         asset.Emitters.Add(definition);
         var instance = new ParticleRuntimeInstance(asset, asset.Seed);
@@ -408,9 +408,9 @@ public class ParticleStepPlaybackTests
         float k = -Cadence * MathF.Log(7.0f / 8.0f);
         Vector3 v0 = new(1.5f, 0.75f, -1.2f);
         ParticleEmitterDefinition definition = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 100.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
-        definition.Initial.VelocityAdd = Vector3Range.Constant(v0);
-        definition.Simulation.Damping = new Vector3(k, 0.0f, k);
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+        definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(v0);
+        definition.GetOrAddModule<DampingModule>().Damping = new Vector3(k, 0.0f, k);
         var emitter = new ParticleEmitterRuntime(definition);
         emitter.Play();
 
@@ -440,11 +440,11 @@ public class ParticleStepPlaybackTests
         ParticleEmitterDefinition zero = CreateDefinition(rate: 0.0f, duration: 5.0f, lifetime: 100.0f);
         foreach (ParticleEmitterDefinition definition in new[] { plain, zero })
         {
-            definition.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
-            definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1.0f, 2.0f, 3.0f));
+            definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 1, CountMax = 1 });
+            definition.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(1.0f, 2.0f, 3.0f));
         }
 
-        zero.Simulation.Damping = Vector3.Zero;
+        zero.GetOrAddModule<DampingModule>().Damping = Vector3.Zero;
         var a = new ParticleEmitterRuntime(plain);
         var b = new ParticleEmitterRuntime(zero);
         a.Play();
@@ -464,25 +464,23 @@ public class ParticleStepPlaybackTests
     {
         var definition = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = duration,
             Looping = false,
             MaxParticles = 256,
         };
 
-        definition.Emission.RateOverTime = rate;
-        definition.Initial.Lifetime = FloatRange.Constant(lifetime);
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
-        definition.Initial.Size = Vector2Range.Constant(Vector2.One);
-        definition.Initial.Rotation = FloatRange.Constant(0.0f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        definition.Initial.StartColor = ColorGradient.Constant(Color.White);
-        definition.Simulation.Gravity = Vector3.Zero;
-        definition.Simulation.GravityScale = 0.0f;
-        definition.Simulation.Drag = 0.0f;
-        definition.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        definition.GetOrAddModule<RateModule>().Rate = rate;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(lifetime);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        definition.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
+        definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.White);
         return definition;
     }
 }

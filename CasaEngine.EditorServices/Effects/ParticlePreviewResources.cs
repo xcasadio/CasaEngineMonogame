@@ -21,8 +21,8 @@ public static class ParticlePreviewResources
         var errors = new List<string>();
         foreach (var emitter in effect.Emitters)
         {
-            CheckTexture(emitter.Renderer.TextureAssetId, "texture", emitter);
-            CheckTexture(emitter.Trail?.TextureAssetId ?? Guid.Empty, "trail texture", emitter);
+            CheckTexture(emitter.FindModule<DrawModule>().TextureAssetId, "texture", emitter);
+            CheckTexture(emitter.FindModule<RibbonModule>()?.TextureAssetId ?? Guid.Empty, "trail texture", emitter);
         }
 
         return errors;
@@ -55,7 +55,7 @@ public static class ParticlePreviewResources
         var errors = CheckTextures(effect, assets);
         foreach (var emitter in effect.Emitters)
         {
-            if (emitter.Renderer.RenderMode != ParticleRenderMode.Mesh)
+            if (emitter.FindModule<DrawModule>().RenderMode != ParticleRenderMode.Mesh)
             {
                 continue;
             }

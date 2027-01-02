@@ -37,6 +37,8 @@ internal sealed class EffectDocumentSelection
     public IReadOnlyList<Entry> Entries => _entries;
     public Guid SelectedId => _selection.Count == 0 ? Guid.Empty : _selection[0];
     public Guid SelectedEntryId => _selection.Count == 0 ? Guid.Empty : _selection[^1];
+    /// <summary>The path of the selected row in the current snapshot, or null.</summary>
+    public string? SelectedPath => FindPath(SelectedId);
     public event Action? ProjectionChanged;
     public event Action? SelectionChanged;
 

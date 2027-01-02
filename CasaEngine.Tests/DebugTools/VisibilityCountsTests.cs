@@ -188,8 +188,8 @@ public sealed class VisibilityCountsTests : IDisposable
         var effect = new ParticleSystemComponent();
         root.AddChildComponent(effect);
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition { MaxParticles = 4 };
-        emitter.Renderer.AlwaysVisible = true;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, MaxParticles = 4 };
+        emitter.FindModule<DrawModule>().AlwaysVisible = true;
         asset.Emitters.Add(emitter);
         effect.SetParticleEffectAsset(asset);
         _world.AddEntity(entity);

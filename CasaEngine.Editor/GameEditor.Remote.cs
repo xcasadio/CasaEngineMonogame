@@ -668,15 +668,43 @@ public partial class GameEditor
                 ? panel.LoadedAsset
                 : null;
 
-        public bool TrySetParticleProperty(Guid assetId, string property, string rawValue, Func<string, string, string> validate, out string error)
+        public bool TrySetParticleProperty(Guid assetId, string address, string rawValue, out string warning, out string error)
         {
-            if (!_editor._particleInspectorPanels.TryGetValue(EditorPanelIds.ParticleAssetDocumentPrefix + assetId.ToString("N"), out var panel))
+            warning = null;
+            if (!TryGetOpenParticlePanel(assetId, out var panel, out error))
             {
-                error = "The particle asset is not open.";
                 return false;
             }
 
-            return panel.TryApplyPropertyValue(property, rawValue, validate, out error);
+            return panel.TryApplyPropertyValue(address, rawValue, out warning, out error);
+        }
+
+        public bool TryAddParticleModule(Guid assetId, int emitterIndex, string typeKey, out int moduleIndex, out string error)
+        {
+            moduleIndex = -1;
+            return TryGetOpenParticlePanel(assetId, out var panel, out error)
+                && panel.TryAddModuleByKey(emitterIndex, typeKey, out moduleIndex, out error);
+        }
+
+        public bool TryRemoveParticleModule(Guid assetId, int emitterIndex, int moduleIndex, out string warning, out string error)
+        {
+            warning = null;
+            return TryGetOpenParticlePanel(assetId, out var panel, out error)
+                && panel.TryRemoveModuleAt(emitterIndex, moduleIndex, out warning, out error);
+        }
+
+        public bool TryMoveParticleModule(Guid assetId, int emitterIndex, int moduleIndex, int delta, out int newIndex, out string error)
+        {
+            newIndex = -1;
+            return TryGetOpenParticlePanel(assetId, out var panel, out error)
+                && panel.TryMoveModuleBy(emitterIndex, moduleIndex, delta, out newIndex, out error);
+        }
+
+        private bool TryGetOpenParticlePanel(Guid assetId, out Controls.ParticleAssetInspectorPanel panel, out string error)
+        {
+            bool open = _editor._particleInspectorPanels.TryGetValue(EditorPanelIds.ParticleAssetDocumentPrefix + assetId.ToString("N"), out panel);
+            error = open ? null : "The particle asset is not open.";
+            return open;
         }
 
         public EditorServices.ScreenEditor.DocumentModel.UIScreenDocument GetScreenDocument(Guid assetId)

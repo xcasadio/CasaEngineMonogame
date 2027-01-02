@@ -601,6 +601,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0639](0639-the-engine-draws-its-ui-with-the-drawing-code-of-mgui.md) | The engine draws its UI with the drawing code of MGUI | Accepted | 2027-01-01 |
 | [ADR-0648](0648-a-texture-flipbook-can-hold-a-named-image.md) | A texture flipbook can hold a named image | Accepted | 2027-01-01 |
 | [ADR-0649](0649-texture-flipbooks-can-be-shared-by-an-asset.md) | Texture flipbooks can be shared by an asset | Accepted | 2027-01-01 |
+| [ADR-0656](0656-a-particle-emitter-is-a-stack-of-modules.md) | A particle emitter is a stack of modules | Proposed | 2027-01-01 |
+| [ADR-0657](0657-a-particle-effect-declares-typed-parameters.md) | A particle effect declares typed parameters | Proposed | 2027-01-01 |
 
 Renumbering of 2026-12-31: the hierarchy rows record was numbered ADR-0590 until origin/main, which had published the particle effect decision under that number, was merged. It is now ADR-0595.
 

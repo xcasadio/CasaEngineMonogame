@@ -6,8 +6,10 @@ namespace CasaEngine.Framework.Particles.Authoring;
 /// The ribbon each particle of an emitter leaves behind it (ADR-0409): a line of points taken where the particle passed, each one
 /// kept <see cref="LifetimeSeconds"/>. Its blending, layer, queue, depth, sorting and camera offset are those of the emitter.
 /// </summary>
-public sealed class ParticleTrailModule
+public sealed class RibbonModule : EmitterModule
 {
+    public override EmitterModuleType Type => EmitterModuleType.Ribbon;
+
     public const int MinPoints = 2;
     public const int MaxPointsLimit = 256;
 

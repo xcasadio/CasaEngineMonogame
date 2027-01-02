@@ -172,7 +172,7 @@ public sealed class OpenAssetPathFollowTests : IDisposable
                 var panel = new ParticleAssetInspectorPanel(window);
                 _panel = panel;
                 panel.CreateContent();
-                panel.LoadAsset(new ParticleEffectAsset { Name = "Fire", Emitters = { new ParticleEmitterDefinition { Name = "Flame" } } }, path);
+                panel.LoadAsset(new ParticleEffectAsset { Name = "Fire", Emitters = { new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Flame" } } }, path);
                 return () => (panel.TrySaveLoadedAsset(out var error, force: true), error);
             }
 

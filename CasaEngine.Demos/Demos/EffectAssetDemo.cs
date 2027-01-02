@@ -929,30 +929,30 @@ public sealed partial class EffectAssetDemo : Demo
         float life = 10f / StepsPerSecond;
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Ring",
             Duration = life,
             Looping = false,
             MaxParticles = 4,
         };
 
-        emitter.Emission.RateOverTime = 0f;
-        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Initial.Lifetime = new FloatRange(life, life);
-        emitter.Initial.Speed = new FloatRange(0f, 0f);
-        emitter.Initial.Rotation = new FloatRange(0f, 0f);
-        emitter.Initial.AngularVelocity = new FloatRange(0f, 0f);
-        emitter.Initial.Size = Vector2Range.Constant(new Vector2(2.4f, 2.4f));
-        emitter.Initial.StartColor = ColorGradient.White;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Renderer.TextureAssetId = ImpactTextureId;
-        emitter.Renderer.Flipbook.Columns = 5;
-        emitter.Renderer.Flipbook.Rows = 1;
-        emitter.Renderer.Flipbook.FrameCount = 5;
-        emitter.Renderer.Flipbook.FramesPerSecond = StepsPerSecond / 2f;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.RenderQueue = 3100;
+        emitter.GetOrAddModule<RateModule>().Rate = 0f;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(life, life);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().Rotation = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(2.4f, 2.4f));
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.White;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.FindModule<DrawModule>().TextureAssetId = ImpactTextureId;
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 5;
+        emitter.GetOrAddModule<FlipbookModule>().Rows = 1;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 5;
+        emitter.GetOrAddModule<FlipbookModule>().FramesPerSecond = StepsPerSecond / 2f;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().RenderQueue = 3100;
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -964,31 +964,31 @@ public sealed partial class EffectAssetDemo : Demo
         float life = 8f / StepsPerSecond;
         var emitter = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Name = "Sparks",
             Duration = 14f / StepsPerSecond,
             Looping = false,
             MaxParticles = 64,
         };
 
-        emitter.Emission.RateOverTime = StepsPerSecond;
-        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-        emitter.Shape.Radius = 0.05f;
-        emitter.Initial.Lifetime = new FloatRange(life, life);
-        emitter.Initial.Speed = new FloatRange(2.2f, 4.2f);
-        emitter.Initial.Rotation = new FloatRange(0f, 0f);
-        emitter.Initial.AngularVelocity = new FloatRange(0f, 0f);
-        emitter.Initial.Size = new Vector2Range(new Vector2(0.45f), new Vector2(0.7f));
-        emitter.Initial.StartColor = ColorGradient.Constant(new Color(255, 225, 140));
-        emitter.Flip.XProbability = 0.5f;
-        emitter.Flip.YProbability = 0.5f;
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Simulation.Gravity = new Vector3(0f, -9.8f, 0f);
-        emitter.Simulation.GravityScale = 0.3f;
-        emitter.Simulation.Drag = 0.1f;
-        emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
-        emitter.Renderer.TextureAssetId = SparkTextureId;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.RenderQueue = 3200;
+        emitter.GetOrAddModule<RateModule>().Rate = StepsPerSecond;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 0.05f;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(life, life);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(2.2f, 4.2f);
+        emitter.FindModule<ParticleModule>().Rotation = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().Size = new Vector2Range(new Vector2(0.45f), new Vector2(0.7f));
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(new Color(255, 225, 140));
+        emitter.GetOrAddModule<FlipModule>().XProbability = 0.5f;
+        emitter.GetOrAddModule<FlipModule>().YProbability = 0.5f;
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0f, -9.8f, 0f) * 0.3f;
+        emitter.GetOrAddModule<DragModule>().Drag = 0.1f;
+        emitter.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.FadeOut();
+        emitter.FindModule<DrawModule>().TextureAssetId = SparkTextureId;
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().RenderQueue = 3200;
         asset.Emitters.Add(emitter);
         return asset;
     }
@@ -1627,7 +1627,7 @@ public sealed partial class EffectAssetDemo : Demo
 
             if (newborns != 0)
             {
-                float height = casing.Definition.Collision.GroundHeight;
+                float height = casing.Definition.FindModule<GroundModule>().GroundHeight;
                 bool contact = MathF.Abs(position.Y - height) < 1e-5f;
                 if (contact)
                 {

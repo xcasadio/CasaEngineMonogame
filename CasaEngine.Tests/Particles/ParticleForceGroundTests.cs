@@ -11,23 +11,22 @@ public sealed class ParticleForceGroundTests
 {
     private const float Ground = 1f;
 
-    private static ParticleEmitterDefinition Definition(float? restSpeed, params ParticleForce[] forces)
+    private static ParticleEmitterDefinition Definition(float? restSpeed, params ForceModule[] forces)
     {
-        var definition = new ParticleEmitterDefinition { Duration = 100f, MaxParticles = 64 };
-        definition.Emission.RateOverTime = 0f;
-        definition.Initial.Lifetime = FloatRange.Constant(100f);
-        definition.Initial.Speed = FloatRange.Constant(0f);
-        definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        definition.Simulation.Gravity = new Vector3(0, -10, 0);
-        definition.Simulation.GravityScale = 1f;
-        definition.Simulation.Forces.AddRange(forces);
-        definition.Collision = new ParticleGroundCollisionModule { GroundHeight = Ground, Restitution = 0.6f, RestSpeed = restSpeed };
+        var definition = new ParticleEmitterDefinition { Modules = { new RateModule() }, Duration = 100f, MaxParticles = 64 };
+        definition.GetOrAddModule<RateModule>().Rate = 0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(100f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+        definition.SimulationSpace = ParticleSimulationSpace.World;
+        definition.GetOrAddModule<GravityModule>().Acceleration = new Vector3(0, -10, 0);
+        definition.Modules.AddRange(forces);
+        definition.Modules.Add(new GroundModule { GroundHeight = Ground, Restitution = 0.6f, RestSpeed = restSpeed });
         return definition;
     }
 
     /// <summary>An attraction so far that its direction and its strength are the same everywhere: a constant acceleration.</summary>
-    private static ParticleForce Push(Vector3 direction, float strength)
-        => new() { Type = ParticleForceType.Attraction, Center = direction * 1e6f, Strength = FloatRange.Constant(strength) };
+    private static ForceModule Push(Vector3 direction, float strength)
+        => new AttractionModule { Center = direction * 1e6f, Strength = FloatRange.Constant(strength) };
 
     private static ParticleEmitterRuntime Born(ParticleEmitterDefinition definition, Vector3 position, Vector3 velocity = default)
     {
@@ -65,10 +64,10 @@ public sealed class ParticleForceGroundTests
     public void WithoutAForce_TheBouncesUnderAVerticalGravity_KeepEveryBit(int cadence, float? restSpeed, ulong expected)
     {
         ParticleEmitterDefinition definition = Definition(restSpeed);
-        definition.Initial.Speed = new FloatRange(0f, 3f);
-        definition.Shape.ShapeType = ParticleShapeType.Sphere;
-        definition.Collision.TangentialRetention = 0.8f;
-        definition.Simulation.Drag = 0.1f;
+        definition.FindModule<ParticleModule>().Speed = new FloatRange(0f, 3f);
+        definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        definition.FindModule<GroundModule>().TangentialRetention = 0.8f;
+        definition.GetOrAddModule<DragModule>().Drag = 0.1f;
         var runtime = new ParticleEmitterRuntime(definition, 11u) { WorldMatrix = Matrix.CreateTranslation(0, 3, 0) };
         runtime.Emit(64);
         ulong hash = 14695981039346656037UL;
@@ -115,19 +114,12 @@ public sealed class ParticleForceGroundTests
             ParticleEmitterDefinition definition = Definition(restSpeed);
             for (int force = 0; force < 3; force++)
             {
-                definition.Simulation.Forces.Add(new ParticleForce
-                {
-                    Type = (ParticleForceType)random.NextInt(0, 3),
-                    Center = new Vector3(random.NextFloat(-2f, 2f), random.NextFloat(-4f, 2f), random.NextFloat(-2f, 2f)),
-                    Axis = new Vector3(random.NextFloat(-1f, 1f), random.NextFloat(0.1f, 1f), random.NextFloat(-1f, 1f)),
-                    Strength = new FloatRange(-30f, 30f),
-                    OverLifetime = FloatCurve.Pulse(),
-                });
+                definition.Modules.Add(TestForces.Of((ParticleForceType)random.NextInt(0, 3), force => { force.Center = new Vector3(random.NextFloat(-2f, 2f), random.NextFloat(-4f, 2f), random.NextFloat(-2f, 2f)); force.Axis = new Vector3(random.NextFloat(-1f, 1f), random.NextFloat(0.1f, 1f), random.NextFloat(-1f, 1f)); force.Strength = new FloatRange(-30f, 30f); force.OverLifetime = FloatCurve.Pulse(); }));
             }
-            definition.Collision.Restitution = random.NextFloat01();
-            definition.Initial.Lifetime = FloatRange.Constant(4f);
-            definition.Initial.Speed = new FloatRange(0f, 4f);
-            definition.Shape.ShapeType = ParticleShapeType.Sphere;
+            definition.FindModule<GroundModule>().Restitution = random.NextFloat01();
+            definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(4f);
+            definition.FindModule<ParticleModule>().Speed = new FloatRange(0f, 4f);
+            definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
             var runtime = new ParticleEmitterRuntime(definition, (uint)draw + 1u) { WorldMatrix = Matrix.CreateTranslation(0, 2.5f, 0) };
             runtime.Emit(64);
             for (int step = 0; step < cadence * 3; step++)
@@ -166,7 +158,7 @@ public sealed class ParticleForceGroundTests
     [MemberData(nameof(Cases))]
     public void AParticleAtRestInAnOrbit_TurnsOnTheGround(int cadence, bool stepped, float? restSpeed)
     {
-        var orbit = new ParticleForce { Type = ParticleForceType.Orbit, Strength = FloatRange.Constant(90f) };
+        var orbit = new OrbitModule { Strength = FloatRange.Constant(90f) };
         ParticleEmitterRuntime runtime = Born(Definition(restSpeed, orbit), new Vector3(2, Ground, 0));
         for (int step = 0; step < cadence; step++)
         {
@@ -181,7 +173,7 @@ public sealed class ParticleForceGroundTests
     [Fact]
     public void ATiltedOrbit_KeepsOnlyItsHorizontalPartOnTheGround()
     {
-        var orbit = new ParticleForce { Type = ParticleForceType.Orbit, Axis = Vector3.UnitZ, Strength = FloatRange.Constant(90f) };
+        var orbit = new OrbitModule { Axis = Vector3.UnitZ, Strength = FloatRange.Constant(90f) };
         ParticleEmitterRuntime runtime = Born(Definition(0f, orbit), new Vector3(2, Ground, 0));
         runtime.WorldMatrix = Matrix.CreateTranslation(0, Ground, 0);
         runtime.GetParticle(0).Grounded = true;
@@ -194,7 +186,7 @@ public sealed class ParticleForceGroundTests
     [Fact]
     public void AnOrbitThatCrossesTheGround_StopsAtIt_AndTheContactComesAtTheNextStep()
     {
-        var orbit = new ParticleForce { Type = ParticleForceType.Orbit, Axis = Vector3.UnitZ, Strength = FloatRange.Constant(-900f) };
+        var orbit = new OrbitModule { Axis = Vector3.UnitZ, Strength = FloatRange.Constant(-900f) };
         ParticleEmitterDefinition definition = Definition(0f, orbit);
         ParticleEmitterRuntime runtime = Born(definition, new Vector3(2, Ground + 0.5f, 0));
         runtime.WorldMatrix = Matrix.CreateTranslation(0, Ground + 0.5f, 0);

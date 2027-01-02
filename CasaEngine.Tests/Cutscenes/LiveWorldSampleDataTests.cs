@@ -192,8 +192,8 @@ public class LiveWorldSampleDataTests
         Assert.Empty(effect.Validate());
         var emitter = Assert.Single(effect.Emitters);
         Assert.True(emitter.Looping);
-        Assert.True(emitter.Emission.RateOverTime > 0f);
-        Assert.True(emitter.Initial.Lifetime.Min >= 2f);
+        Assert.True(emitter.FindModule<RateModule>().Rate > 0f);
+        Assert.True(emitter.FindModule<ParticleModule>().Lifetime.Min >= 2f);
 
         var sparks = EntitiesOf()["Sparks"]["root_component"]!;
         Assert.Equal((string?)effectInfo["id"], (string?)sparks["particle_effect_asset_id"]);

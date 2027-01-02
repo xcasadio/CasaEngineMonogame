@@ -680,7 +680,7 @@ public sealed partial class VisualEffectRuntime
         {
             var emitter = component.RuntimeInstance.Emitters[emitterIndex];
             if (state.VelocityFrame != null && !emitter.IsEventTarget
-                && emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local)
+                && emitter.Definition.SimulationSpace == ParticleSimulationSpace.Local)
             {
                 failure = $"velocity_frame requires ordinary emitters to use World simulation space; particle effect "
                     + $"{particles.ParticleAssetId}, emitter {emitterIndex} ('{emitter.Definition.Name}') uses Local.";
@@ -718,7 +718,7 @@ public sealed partial class VisualEffectRuntime
     // ADR-0412: a particle of World simulation has one absolute position for every view. An emitter that collides with the ground is of
     // World simulation too.
     private static string GetCameraEmitterError(ParticleEmitterDefinition definition)
-        => definition.Simulation.SimulationSpace != ParticleSimulationSpace.Local ? "needs emitters in Local simulation" : null;
+        => definition.SimulationSpace != ParticleSimulationSpace.Local ? "needs emitters in Local simulation" : null;
 
     // ADR-0380: a trail reads its own anchor (never the one of the action), and its ring of samples is allocated here, once.
     private bool BuildTrail(ElementState state, VisualEffectTrailElement trail, Vector3 up, string path, out string failure)

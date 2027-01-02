@@ -39,7 +39,7 @@ public class ParticleEmissionTests
     public void UpdateEmission_BurstAtZero_TriggersOncePerLoopCycle()
     {
         var definition = CreateDefinition(rateOverTime: 0.0f, duration: 1.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst
         {
             Time = 0.0f,
             CountMin = 1,
@@ -60,7 +60,7 @@ public class ParticleEmissionTests
     public void UpdateEmission_LowFrameRate_CatchesBurstInCrossedCycles()
     {
         var definition = CreateDefinition(rateOverTime: 0.0f, duration: 1.0f);
-        definition.Emission.Bursts.Add(new ParticleBurst
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst
         {
             Time = 0.25f,
             CountMin = 2,
@@ -80,13 +80,13 @@ public class ParticleEmissionTests
     {
         ParticleEmitterDefinition firstDefinition = CreateDefinition(rateOverTime: 0.0f);
         ParticleEmitterDefinition secondDefinition = CreateDefinition(rateOverTime: 0.0f);
-        firstDefinition.Emission.Bursts.Add(new ParticleBurst
+        firstDefinition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst
         {
             Time = 0.0f,
             CountMin = 2,
             CountMax = 5,
         });
-        secondDefinition.Emission.Bursts.Add(new ParticleBurst
+        secondDefinition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst
         {
             Time = 0.0f,
             CountMin = 2,
@@ -107,7 +107,7 @@ public class ParticleEmissionTests
     public void UpdateEmission_RespectsParticleCapacity()
     {
         var definition = CreateDefinition(rateOverTime: 0.0f, maxParticles: 2);
-        definition.Emission.Bursts.Add(new ParticleBurst
+        definition.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst
         {
             Time = 0.0f,
             CountMin = 10,
@@ -145,7 +145,7 @@ public class ParticleEmissionTests
         var asset = new ParticleEffectAsset();
         ParticleEmitterDefinition disabled = CreateDefinition(rateOverTime: 8.0f);
         disabled.Enabled = false;
-        disabled.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 3, CountMax = 3 });
+        disabled.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 3, CountMax = 3 });
         asset.Emitters.Add(disabled);
         asset.Emitters.Add(CreateDefinition(rateOverTime: 2.0f));
         var instance = new ParticleRuntimeInstance(asset);
@@ -164,13 +164,14 @@ public class ParticleEmissionTests
     {
         var definition = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             Duration = duration,
             Looping = true,
             StartDelay = startDelay,
             MaxParticles = maxParticles,
         };
 
-        definition.Emission.RateOverTime = rateOverTime;
+        definition.GetOrAddModule<RateModule>().Rate = rateOverTime;
         return definition;
     }
 }

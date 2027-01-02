@@ -128,8 +128,18 @@ internal interface IEditorRemoteHost : IDebugRemoteHost
     /// <summary>The effect loaded in an open particle panel, or null.</summary>
     CasaEngine.Framework.Particles.Authoring.ParticleEffectAsset GetParticleAsset(Guid assetId);
 
-    /// <summary>Sets a particle property through its open panel's history; <paramref name="validate"/> gets the normalised key and the text.</summary>
-    bool TrySetParticleProperty(Guid assetId, string property, string rawValue, Func<string, string, string> validate, out string error);
+    /// <summary>Sets the value an address names in an open particle effect, through its panel's history.</summary>
+    /// <remarks><paramref name="warning"/> names what no longer works after the change, or is null.</remarks>
+    bool TrySetParticleProperty(Guid assetId, string address, string rawValue, out string warning, out string error);
+
+    /// <summary>Adds a module to an emitter of an open particle effect, through its panel's history.</summary>
+    bool TryAddParticleModule(Guid assetId, int emitterIndex, string typeKey, out int moduleIndex, out string error);
+
+    /// <summary>Removes a module; <paramref name="warning"/> names what no longer works without it.</summary>
+    bool TryRemoveParticleModule(Guid assetId, int emitterIndex, int moduleIndex, out string warning, out string error);
+
+    /// <summary>Moves a module one place up (-1) or down (1) within its group.</summary>
+    bool TryMoveParticleModule(Guid assetId, int emitterIndex, int moduleIndex, int delta, out int newIndex, out string error);
 
     /// <summary>What a model reimport needs from the editor; null when the Content Browser is not there.</summary>
     CasaEngine.EditorServices.ModelReimportHost ModelReimportHost { get; }

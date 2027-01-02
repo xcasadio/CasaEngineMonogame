@@ -9,7 +9,10 @@ namespace CasaEngine.Framework.Particles.Authoring;
 /// </summary>
 public sealed class ParticleEffectAsset : ObjectBase
 {
-    public const int CurrentVersion = 10;
+    public const int CurrentVersion = ModuleStackVersion;
+
+    /// <summary>The version that holds the module stack of each emitter (ADR-0656). The editor writes this one.</summary>
+    internal const int ModuleStackVersion = 11;
     internal const int LegacyWriteVersion = 2;
 
     /// <summary>The version that adds the intensity of the colour keys of a gradient (ADR-0397).</summary>
@@ -139,7 +142,7 @@ public sealed class ParticleEffectAsset : ObjectBase
                 {
                     return $"{path}.target_emitter_id: a target cannot also be a sub-emitter source.";
                 }
-                if (target.Simulation?.SimulationSpace != ParticleSimulationSpace.World)
+                if (target.SimulationSpace != ParticleSimulationSpace.World)
                 {
                     return $"{path}.target_emitter_id: a target requires World simulation space.";
                 }

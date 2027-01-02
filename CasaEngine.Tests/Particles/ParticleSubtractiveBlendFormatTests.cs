@@ -1,5 +1,4 @@
-using CasaEngine.EditorServices.Particles;
-using CasaEngine.Framework.Particles;
+﻿using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
 using Newtonsoft.Json;
@@ -14,16 +13,16 @@ public sealed class ParticleSubtractiveBlendFormatTests
     private static JObject Save(ParticleEffectAsset asset)
     {
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
         return node;
     }
 
     private static ParticleEffectAsset Asset(ParticleBlendMode blend)
     {
         var asset = new ParticleEffectAsset();
-        asset.Emitters.Add(new ParticleEmitterDefinition());
-        asset.Emitters.Add(new ParticleEmitterDefinition { Name = "Dark" });
-        asset.Emitters[1].Renderer.BlendMode = blend;
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
+        asset.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Dark" });
+        asset.Emitters[1].FindModule<DrawModule>().BlendMode = blend;
         return asset;
     }
 
@@ -42,7 +41,7 @@ public sealed class ParticleSubtractiveBlendFormatTests
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(saved);
-        Assert.Equal(ParticleBlendMode.Subtractive, loaded.Emitters[1].Renderer.BlendMode);
+        Assert.Equal(ParticleBlendMode.Subtractive, loaded.Emitters[1].FindModule<DrawModule>().BlendMode);
         Assert.Empty(loaded.Validate());
         JObject again = Save(loaded);
         Assert.True(JToken.DeepEquals(saved, again), saved + "\n----\n" + again);
@@ -75,10 +74,10 @@ public sealed class ParticleSubtractiveBlendFormatTests
     [InlineData(ParticleBlendMode.Subtractive, true)]
     public void MeshRendering_AcceptsEveryBlendButMultiply(ParticleBlendMode blend, bool accepted)
     {
-        var emitter = new ParticleEmitterDefinition();
-        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
-        emitter.Renderer.ModelAssetId = Guid.NewGuid();
-        emitter.Renderer.BlendMode = blend;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
+        emitter.FindModule<DrawModule>().RenderMode = ParticleRenderMode.Mesh;
+        emitter.FindModule<DrawModule>().ModelAssetId = Guid.NewGuid();
+        emitter.FindModule<DrawModule>().BlendMode = blend;
 
         Assert.Equal(accepted, emitter.GetMeshConfigurationError() is null);
     }

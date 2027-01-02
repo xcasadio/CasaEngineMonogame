@@ -907,7 +907,7 @@ public sealed partial class VisualEffectRuntimeTests
         VisualEffectParticlesElement Particles(EffectBonePoseSample sample)
         {
             var emitter = DirectedEmitter();
-            emitter.Emission.RateOverTime = 15;
+            emitter.GetOrAddModule<RateModule>().Rate = 15;
             var element = fixture.Particles(emitter);
             element.Anchor = new EffectAnchorData
             {
@@ -1013,11 +1013,11 @@ public sealed partial class VisualEffectRuntimeTests
         var actor = fixture.AddActor("Actor", new Vector3(10, 20, 30));
         actor.LocalScale = new Vector3(2, 3, 4);
         var emitter = Emitter(rate: 4f);
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Shape.RotationDegrees = new Vector3(0, 0, -45);
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Initial.Speed = FloatRange.Constant(MathF.Sqrt(2));
-        emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, 2, 3));
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        emitter.GetOrAddModule<ShapeModule>().RotationDegrees = new Vector3(0, 0, -45);
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(MathF.Sqrt(2));
+        emitter.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(1, 2, 3));
         var element = fixture.Particles(emitter);
         element.Anchor = new EffectAnchorData
         {
@@ -1314,7 +1314,7 @@ public sealed partial class VisualEffectRuntimeTests
         var fixture = new Fixture();
         fixture.AddActor("Aim");
         var definition = DirectedEmitter();
-        definition.Simulation.SimulationSpace = space;
+        definition.SimulationSpace = space;
         var element = fixture.Particles(definition);
         element.Name = "Muzzle";
         element.VelocityFrame = new EffectVelocityFrameData { Target = target, Bone = bone };
@@ -1766,7 +1766,7 @@ public sealed partial class VisualEffectRuntimeTests
     {
         var fixture = new Fixture();
         ParticleEmitterDefinition emitter = Emitter(rate: 4f);
-        emitter.Initial.Lifetime = new FloatRange(0.5f, 0.5f);
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(0.5f, 0.5f);
         VisualEffectParticlesElement particles = fixture.Particles(emitter);
         CutsceneDirector director = fixture.Director();
         director.PlayEffect(Effect(2.0, particles));
@@ -1788,14 +1788,14 @@ public sealed partial class VisualEffectRuntimeTests
     {
         var fixture = new Fixture();
         ParticleEmitterDefinition emitter = Emitter(rate: 0f);
-        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
-        emitter.Initial.Lifetime = new FloatRange(2f, 2f);
-        emitter.Renderer.Flipbook.Columns = 5;
-        emitter.Renderer.Flipbook.Rows = 1;
-        emitter.Renderer.Flipbook.FrameCount = 5;
+        emitter.GetOrAddModule<BurstsModule>().Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(2f, 2f);
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 5;
+        emitter.GetOrAddModule<FlipbookModule>().Rows = 1;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 5;
 
         // Two frames per second on a clock of four steps per second: a frame lasts two steps.
-        emitter.Renderer.Flipbook.FramesPerSecond = 2f;
+        emitter.GetOrAddModule<FlipbookModule>().FramesPerSecond = 2f;
         VisualEffectParticlesElement particles = fixture.Particles(emitter);
         CutsceneDirector director = fixture.Director();
         director.PlayEffect(Effect(3.0, particles));
@@ -1900,7 +1900,7 @@ public sealed partial class VisualEffectRuntimeTests
         if (velocityFrame)
         {
             particles.VelocityFrame = new EffectVelocityFrameData { Target = "Hero", ChildPath = childPath };
-            definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+            definition.SimulationSpace = ParticleSimulationSpace.World;
         }
         var bound = new VisualEffectBoundMeshesElement { Target = "Hero", ChildPath = childPath };
         bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, Number(EffectTrackInterpolation.Linear, (0.0, 0f), (100.0, 1f))));
@@ -1934,11 +1934,11 @@ public sealed partial class VisualEffectRuntimeTests
     private static ParticleEmitterDefinition DirectedEmitter()
     {
         var emitter = Emitter(Rate);
-        emitter.Shape.ShapeType = ParticleShapeType.Point;
-        emitter.Shape.RotationDegrees = new Vector3(0, 0, -90);
-        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
-        emitter.Initial.Speed = FloatRange.Constant(2);
-        emitter.Initial.VelocityAdd = Vector3Range.Constant(Vector3.UnitZ * 3);
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Point;
+        emitter.GetOrAddModule<ShapeModule>().RotationDegrees = new Vector3(0, 0, -90);
+        emitter.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(2);
+        emitter.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(Vector3.UnitZ * 3);
         return emitter;
     }
 
@@ -2016,16 +2016,14 @@ public sealed partial class VisualEffectRuntimeTests
 
     private static ParticleEmitterDefinition Emitter(float rate)
     {
-        var emitter = new ParticleEmitterDefinition { Duration = 10f, MaxParticles = 256 };
-        emitter.Emission.RateOverTime = rate;
-        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
-        emitter.Shape.Radius = 1f;
-        emitter.Initial.Lifetime = new FloatRange(50f, 50f);
-        emitter.Initial.Speed = FloatRange.Constant(0f);
-        emitter.Initial.Size = Vector2Range.Constant(Vector2.One);
-        emitter.Initial.StartColor = ColorGradient.Constant(Microsoft.Xna.Framework.Color.White);
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Simulation.GravityScale = 0f;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Duration = 10f, MaxParticles = 256 };
+        emitter.GetOrAddModule<RateModule>().Rate = rate;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 1f;
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(50f, 50f);
+        emitter.FindModule<ParticleModule>().Speed = FloatRange.Constant(0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(Vector2.One);
+        emitter.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Microsoft.Xna.Framework.Color.White);
         return emitter;
     }
 

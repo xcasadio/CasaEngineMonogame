@@ -124,22 +124,21 @@ public sealed class BackgroundLayerDemo : Demo
     private void AddParticles()
     {
         var asset = new ParticleEffectAsset { Name = "Depth tested particles" };
-        var emitter = new ParticleEmitterDefinition { Name = "Particles", Duration = 2f, Looping = true, MaxParticles = 80 };
-        emitter.Emission.RateOverTime = 30f;
-        emitter.Shape.ShapeType = ParticleShapeType.Box;
-        emitter.Shape.Size = new Vector3(3.5f, 0.35f, 0f);
-        emitter.Initial.Lifetime = new FloatRange(1f, 1.5f);
-        emitter.Initial.Speed = new FloatRange(0f, 0f);
-        emitter.Initial.Rotation = new FloatRange(0f, 0f);
-        emitter.Initial.AngularVelocity = new FloatRange(0f, 0f);
-        emitter.Initial.Size = Vector2Range.Constant(new Vector2(0.12f));
-        emitter.Simulation.Gravity = Vector3.Zero;
-        emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
-        emitter.Renderer.DepthTest = true;
-        emitter.Renderer.Flipbook.Columns = 2;
-        emitter.Renderer.Flipbook.Rows = 2;
-        emitter.Renderer.Flipbook.FrameCount = 4;
-        emitter.Renderer.Flipbook.FrameOverLifetime = FloatCurve.Constant(0.3f);
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Particles", Duration = 2f, Looping = true, MaxParticles = 80 };
+        emitter.GetOrAddModule<RateModule>().Rate = 30f;
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Box;
+        emitter.GetOrAddModule<ShapeModule>().Size = new Vector3(3.5f, 0.35f, 0f);
+        emitter.FindModule<ParticleModule>().Lifetime = new FloatRange(1f, 1.5f);
+        emitter.FindModule<ParticleModule>().Speed = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().Rotation = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().AngularVelocity = new FloatRange(0f, 0f);
+        emitter.FindModule<ParticleModule>().Size = Vector2Range.Constant(new Vector2(0.12f));
+        emitter.FindModule<DrawModule>().BlendMode = ParticleBlendMode.Additive;
+        emitter.FindModule<DrawModule>().DepthTest = true;
+        emitter.GetOrAddModule<FlipbookModule>().Columns = 2;
+        emitter.GetOrAddModule<FlipbookModule>().Rows = 2;
+        emitter.GetOrAddModule<FlipbookModule>().FrameCount = 4;
+        emitter.GetOrAddModule<FlipbookModule>().FrameOverLifetime = FloatCurve.Constant(0.3f);
         asset.Emitters.Add(emitter);
         var component = new ParticleSystemComponent { PlayOnStart = true, LocalPosition = new Vector3(0f, 0.75f, 0.5f) };
         component.SetParticleEffectAsset(asset);

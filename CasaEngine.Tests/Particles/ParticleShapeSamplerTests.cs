@@ -1,5 +1,4 @@
-using CasaEngine.EditorServices.Particles;
-using CasaEngine.Framework.Particles;
+﻿using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Particles.Serialization;
@@ -15,7 +14,7 @@ public class ParticleShapeSamplerTests
     public void Point_ReturnsOriginAndUpDirection()
     {
         var random = new ParticleRandom(1u);
-        ParticleShapeSampler.Sample(new ParticleShapeModule
+        ParticleShapeSampler.Sample(new ShapeModule
         {
             ShapeType = ParticleShapeType.Point,
         }, ref random, out Vector3 position, out Vector3 direction);
@@ -28,7 +27,7 @@ public class ParticleShapeSamplerTests
     public void CircleVolume_StaysInsideRadiusWithNormalizedDirection()
     {
         var random = new ParticleRandom(2u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Circle,
             Radius = 3.0f,
@@ -48,7 +47,7 @@ public class ParticleShapeSamplerTests
     public void CircleShell_StaysOnRadius()
     {
         var random = new ParticleRandom(3u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Circle,
             Radius = 2.0f,
@@ -65,7 +64,7 @@ public class ParticleShapeSamplerTests
     public void BoxVolume_StaysInsideHalfExtents()
     {
         var random = new ParticleRandom(4u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Box,
             Size = new Vector3(2.0f, 4.0f, 6.0f),
@@ -86,7 +85,7 @@ public class ParticleShapeSamplerTests
     public void BoxShell_PlacesParticleOnOneFace()
     {
         var random = new ParticleRandom(5u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Box,
             Size = new Vector3(2.0f, 4.0f, 6.0f),
@@ -107,7 +106,7 @@ public class ParticleShapeSamplerTests
     public void SphereVolume_StaysInsideRadiusWithNormalizedDirection()
     {
         var random = new ParticleRandom(6u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Sphere,
             Radius = 5.0f,
@@ -126,7 +125,7 @@ public class ParticleShapeSamplerTests
     public void SphereShell_StaysOnRadius()
     {
         var random = new ParticleRandom(7u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Sphere,
             Radius = 4.0f,
@@ -143,7 +142,7 @@ public class ParticleShapeSamplerTests
     public void ConeDirection_StaysInsideConfiguredAngle()
     {
         var random = new ParticleRandom(8u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Cone,
             AngleDegrees = 25.0f,
@@ -164,7 +163,7 @@ public class ParticleShapeSamplerTests
     public void ConeShell_UsesConfiguredAngle()
     {
         var random = new ParticleRandom(9u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Cone,
             AngleDegrees = 30.0f,
@@ -181,7 +180,7 @@ public class ParticleShapeSamplerTests
     public void CircleArc_ZeroRadiusDirectionFromAngle_DrawsAnAngleInTheArcWhateverTheRadius()
     {
         var random = new ParticleRandom(21u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Circle,
             Radius = 0.0f,
@@ -222,7 +221,7 @@ public class ParticleShapeSamplerTests
     public void CircleArc_RotatedNinetyDegreesInPitch_LiesInTheHorizontalPlane()
     {
         var random = new ParticleRandom(22u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Circle,
             Radius = 0.5f,
@@ -252,7 +251,7 @@ public class ParticleShapeSamplerTests
     public void CircleArc_SmallerArc_KeepsTheAnglesInsideIt()
     {
         var random = new ParticleRandom(23u);
-        var shape = new ParticleShapeModule
+        var shape = new ShapeModule
         {
             ShapeType = ParticleShapeType.Circle,
             Radius = 1.0f,
@@ -275,8 +274,8 @@ public class ParticleShapeSamplerTests
         var rotationDegrees = new Vector3(20.0f, 30.0f, 10.0f);
         foreach (ParticleShapeType type in Enum.GetValues<ParticleShapeType>())
         {
-            var plain = new ParticleShapeModule { ShapeType = type, Radius = 2.0f, Size = new Vector3(1.0f, 2.0f, 3.0f) };
-            var rotated = new ParticleShapeModule { ShapeType = type, Radius = 2.0f, Size = new Vector3(1.0f, 2.0f, 3.0f), RotationDegrees = rotationDegrees };
+            var plain = new ShapeModule { ShapeType = type, Radius = 2.0f, Size = new Vector3(1.0f, 2.0f, 3.0f) };
+            var rotated = new ShapeModule { ShapeType = type, Radius = 2.0f, Size = new Vector3(1.0f, 2.0f, 3.0f), RotationDegrees = rotationDegrees };
             var randomPlain = new ParticleRandom(24u);
             var randomRotated = new ParticleRandom(24u);
 
@@ -296,7 +295,7 @@ public class ParticleShapeSamplerTests
         {
             foreach (float radius in new[] { 0.0f, 0.0005f, 1.0f, 3.5f })
             {
-                var shape = new ParticleShapeModule { ShapeType = ParticleShapeType.Circle, Radius = radius, EmitFromShell = shell };
+                var shape = new ShapeModule { ShapeType = ParticleShapeType.Circle, Radius = radius, EmitFromShell = shell };
                 var random = new ParticleRandom(25u);
                 var legacy = new ParticleRandom(25u);
 
@@ -316,8 +315,8 @@ public class ParticleShapeSamplerTests
     [Fact]
     public void Circle_ArcOf360_IsTheDefaultCircle()
     {
-        var plain = new ParticleShapeModule { ShapeType = ParticleShapeType.Circle, Radius = 2.0f };
-        var full = new ParticleShapeModule { ShapeType = ParticleShapeType.Circle, Radius = 2.0f, ArcDegrees = 360.0f };
+        var plain = new ShapeModule { ShapeType = ParticleShapeType.Circle, Radius = 2.0f };
+        var full = new ShapeModule { ShapeType = ParticleShapeType.Circle, Radius = 2.0f, ArcDegrees = 360.0f };
         var randomPlain = new ParticleRandom(26u);
         var randomFull = new ParticleRandom(26u);
 
@@ -337,17 +336,17 @@ public class ParticleShapeSamplerTests
         foreach (float arc in new[] { 0.0f, -10.0f, 360.5f, float.NaN, float.PositiveInfinity })
         {
             var asset = new ParticleEffectAsset();
-            asset.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Shape = new ParticleShapeModule { ArcDegrees = arc } });
+            asset.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Modules = { new RateModule(), new ShapeModule { ArcDegrees = arc } } });
 
             Assert.Contains("Emitter 'E' shape arc must be greater than 0 and at most 360 degrees.", asset.Validate());
         }
 
         var rotation = new ParticleEffectAsset();
-        rotation.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Shape = new ParticleShapeModule { RotationDegrees = new Vector3(0.0f, float.NaN, 0.0f) } });
+        rotation.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Modules = { new RateModule(), new ShapeModule { RotationDegrees = new Vector3(0.0f, float.NaN, 0.0f) } } });
         Assert.Contains("Emitter 'E' shape rotation must be finite.", rotation.Validate());
 
         var valid = new ParticleEffectAsset();
-        valid.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Shape = new ParticleShapeModule { ArcDegrees = 360.0f, RotationDegrees = new Vector3(90.0f, -45.0f, 10.0f) } });
+        valid.Emitters.Add(new ParticleEmitterDefinition { Name = "E", Modules = { new RateModule(), new ShapeModule { ArcDegrees = 360.0f, RotationDegrees = new Vector3(90.0f, -45.0f, 10.0f) } } });
         Assert.Empty(valid.Validate());
     }
 
@@ -355,36 +354,36 @@ public class ParticleShapeSamplerTests
     public void Serialization_ShapeAdditions_AreWrittenOnlyWhenTheyDiffer_AndRoundTrip()
     {
         var plain = new ParticleEffectAsset();
-        plain.Emitters.Add(new ParticleEmitterDefinition());
+        plain.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
         var plainNode = new JObject();
-        ParticleEffectAssetJsonWriter.Save(plain, plainNode);
+        FixedGroupParticleDocument.Save(plain, plainNode);
         var plainShape = (JObject)plainNode["emitters"]![0]!["shape"]!;
         Assert.Null(plainShape["arc_degrees"]);
         Assert.Null(plainShape["rotation_degrees"]);
         Assert.Null(plainShape["direction_from_angle"]);
 
         var asset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition();
-        emitter.Shape.ShapeType = ParticleShapeType.Circle;
-        emitter.Shape.ArcDegrees = 120.0f;
-        emitter.Shape.RotationDegrees = new Vector3(90.0f, 15.0f, -5.0f);
-        emitter.Shape.DirectionFromAngle = true;
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Circle;
+        emitter.GetOrAddModule<ShapeModule>().ArcDegrees = 120.0f;
+        emitter.GetOrAddModule<ShapeModule>().RotationDegrees = new Vector3(90.0f, 15.0f, -5.0f);
+        emitter.GetOrAddModule<ShapeModule>().DirectionFromAngle = true;
         asset.Emitters.Add(emitter);
         var node = new JObject();
-        ParticleEffectAssetJsonWriter.Save(asset, node);
+        FixedGroupParticleDocument.Save(asset, node);
 
         var loaded = new ParticleEffectAsset();
         loaded.Load(node);
-        Assert.Equal(120.0f, loaded.Emitters[0].Shape.ArcDegrees);
-        Assert.Equal(new Vector3(90.0f, 15.0f, -5.0f), loaded.Emitters[0].Shape.RotationDegrees);
-        Assert.True(loaded.Emitters[0].Shape.DirectionFromAngle);
+        Assert.Equal(120.0f, loaded.Emitters[0].GetOrAddModule<ShapeModule>().ArcDegrees);
+        Assert.Equal(new Vector3(90.0f, 15.0f, -5.0f), loaded.Emitters[0].GetOrAddModule<ShapeModule>().RotationDegrees);
+        Assert.True(loaded.Emitters[0].GetOrAddModule<ShapeModule>().DirectionFromAngle);
         var again = new JObject();
-        ParticleEffectAssetJsonWriter.Save(loaded, again);
+        FixedGroupParticleDocument.Save(loaded, again);
         Assert.True(JToken.DeepEquals(node, again));
     }
 
     /// <summary>The circle sampling as it was before the arc, the orientation and the direction flag were added.</summary>
-    private static void LegacySampleCircle(ParticleShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
+    private static void LegacySampleCircle(ShapeModule shape, ref ParticleRandom random, out Vector3 position, out Vector3 direction)
     {
         const float twoPi = MathF.PI * 2.0f;
         float angle = random.NextFloat(0.0f, twoPi);

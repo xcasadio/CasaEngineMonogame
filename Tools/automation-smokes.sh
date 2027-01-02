@@ -34,7 +34,7 @@ run_smoke() {
 
 run_smoke s1 --entity ground --activate-panel inspector
 run_smoke s2 --open-asset NewLitDiffuseMaterial.material --set-material-property alpha_cutoff=0.5
-run_smoke s3 --open-asset Particles/FireLoop_Minimal.particle --set-particle-property maxparticles=500 --particle-undo-redo-smoke
+run_smoke s3 --open-asset Particles/FireLoop_Minimal.particle --set-particle-property emitter0.max_particles=500 --particle-undo-redo-smoke
 run_smoke s4 --create-particle-asset Particles
 run_smoke s5 --entity ground --drop-particle-asset Particles/SparkBurst_Additive.particle
 run_smoke s6 --open-asset Screens/main-menu.uiscreen --set-screen-property btnPlay:Content=Start

@@ -38,7 +38,7 @@ public class ParticleRuntimeBoundsTests
     public void BillboardPivotBoundsIncludeTheDrawnQuadWithoutScalingItWithTheEmitter()
     {
         var definition = CreateDefinition(ParticleSimulationSpace.Local, new Vector2(4f, 2f));
-        definition.Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
+        definition.FindModule<DrawModule>().BillboardPivot = new Vector2(0.25f, -0.5f);
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(definition);
         var instance = new ParticleRuntimeInstance(asset)
@@ -94,7 +94,7 @@ public class ParticleRuntimeBoundsTests
         component.SetParticleEffectAsset(asset);
         BoundingBox legacy = component.GetBoundingBox();
 
-        definition.Renderer.BillboardPivot = new Vector2(2f, -1f);
+        definition.FindModule<DrawModule>().BillboardPivot = new Vector2(2f, -1f);
         Assert.Equal(legacy, component.GetBoundingBox());
     }
 
@@ -152,15 +152,18 @@ public class ParticleRuntimeBoundsTests
             ParticleEmitterDefinition definition = CreateDefinition(space, new Vector2(1f, 0.5f));
             definition.MaxParticles = count;
             definition.Duration = 100f;
-            definition.Emission.RateOverTime = 0f;
-            definition.Shape.ShapeType = ParticleShapeType.Sphere;
-            definition.Shape.Radius = 3f;
-            definition.Initial.Lifetime = FloatRange.Constant(50f);
-            definition.Initial.Speed = FloatRange.Constant(6f);
-            definition.Renderer.CameraOffset = 0.25f;
-            definition.Renderer.BillboardPivot = look == "pivot" ? new Vector2(0.25f, -0.5f) : Vector2.Zero;
-            definition.Renderer.RenderMode = look == "stretched" ? ParticleRenderMode.StretchedBillboard : ParticleRenderMode.Billboard;
-            definition.Trail = look == "ribbon" ? new ParticleTrailModule { LifetimeSeconds = 0.5f, MaxPoints = 32, Width = 0.4f } : null;
+            definition.GetOrAddModule<RateModule>().Rate = 0f;
+            definition.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Sphere;
+            definition.GetOrAddModule<ShapeModule>().Radius = 3f;
+            definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(50f);
+            definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(6f);
+            definition.FindModule<DrawModule>().CameraOffset = 0.25f;
+            definition.FindModule<DrawModule>().BillboardPivot = look == "pivot" ? new Vector2(0.25f, -0.5f) : Vector2.Zero;
+            definition.FindModule<DrawModule>().RenderMode = look == "stretched" ? ParticleRenderMode.StretchedBillboard : ParticleRenderMode.Billboard;
+            if (look == "ribbon")
+        {
+            definition.Modules.Add(new RibbonModule { LifetimeSeconds = 0.5f, MaxPoints = 32, Width = 0.4f });
+        }
             asset.Emitters.Add(definition);
         }
 
@@ -256,7 +259,7 @@ public class ParticleRuntimeBoundsTests
     {
         var emitter = CreateDefinition(ParticleSimulationSpace.Local, Vector2.One);
         emitter.StartDelay = 4f;
-        emitter.Emission.RateOverTime = 10f;
+        emitter.GetOrAddModule<RateModule>().Rate = 10f;
         var asset = new ParticleEffectAsset();
         asset.Emitters.Add(emitter);
         var instance = new ParticleRuntimeInstance(asset, asset.Seed);
@@ -274,7 +277,7 @@ public class ParticleRuntimeBoundsTests
     public void AlwaysVisible_ReflectsRendererModuleFlag()
     {
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, Vector2.One);
-        definition.Renderer.AlwaysVisible = true;
+        definition.FindModule<DrawModule>().AlwaysVisible = true;
 
         var runtime = new ParticleEmitterRuntime(definition);
 
@@ -285,25 +288,23 @@ public class ParticleRuntimeBoundsTests
     {
         var definition = new ParticleEmitterDefinition
         {
+            Modules = { new RateModule() },
             MaxParticles = 4,
             Duration = 10.0f,
         };
 
-        definition.Emission.RateOverTime = 0.0f;
-        definition.Initial.Lifetime = FloatRange.Constant(10.0f);
-        definition.Initial.Speed = FloatRange.Constant(0.0f);
-        definition.Initial.Size = Vector2Range.Constant(size);
-        definition.Initial.Rotation = FloatRange.Constant(0.0f);
-        definition.Initial.AngularVelocity = FloatRange.Constant(0.0f);
-        definition.Initial.StartColor = ColorGradient.Constant(Color.White);
-        definition.Simulation.SimulationSpace = simulationSpace;
-        definition.Simulation.Gravity = Vector3.Zero;
-        definition.Simulation.GravityScale = 0.0f;
-        definition.Simulation.Drag = 0.0f;
-        definition.Simulation.SizeOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.AlphaOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(1.0f);
-        definition.Simulation.ColorOverLifetime = ColorGradient.Constant(Color.White);
+        definition.GetOrAddModule<RateModule>().Rate = 0.0f;
+        definition.FindModule<ParticleModule>().Lifetime = FloatRange.Constant(10.0f);
+        definition.FindModule<ParticleModule>().Speed = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().Size = Vector2Range.Constant(size);
+        definition.FindModule<ParticleModule>().Rotation = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().AngularVelocity = FloatRange.Constant(0.0f);
+        definition.FindModule<ParticleModule>().StartColor = ColorGradient.Constant(Color.White);
+        definition.SimulationSpace = simulationSpace;
+        definition.GetOrAddModule<SizeOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<AlphaOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<SpeedOverLifeModule>().Curve = FloatCurve.Constant(1.0f);
+        definition.GetOrAddModule<ColorOverLifeModule>().Gradient = ColorGradient.Constant(Color.White);
         return definition;
     }
 }

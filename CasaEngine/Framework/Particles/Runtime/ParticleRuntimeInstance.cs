@@ -20,7 +20,7 @@ public sealed class ParticleRuntimeInstance
     public Matrix WorldMatrix { get; set; } = Matrix.Identity;
 
     /// <summary>
-    /// When set, replaces the camera offset (<see cref="ParticleRendererModule.CameraOffset"/>) of every emitter of the instance,
+    /// When set, replaces the camera offset (<see cref="DrawModule.CameraOffset"/>) of every emitter of the instance,
     /// in world units. It is read when the particles are extracted for drawing; it is not saved.
     /// </summary>
     public float? CameraOffsetOverride { get; set; }

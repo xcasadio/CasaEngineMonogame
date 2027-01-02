@@ -1,3 +1,4 @@
+﻿using CasaEngine.Tests.Particles;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.Engine.Environment;
@@ -343,11 +344,11 @@ public sealed class VisualEffectAssetSerializationTests
     public void VersionThreeParticlesDoNotRaiseTheVersionOfALegacyEffectAnchor()
     {
         var particleAsset = new ParticleEffectAsset();
-        var emitter = new ParticleEmitterDefinition();
-        emitter.Initial.MeshYawDegrees = new DiscreteFloatRange(0, 90, 4);
+        var emitter = new ParticleEmitterDefinition { Modules = { new RateModule() } };
+        emitter.GetOrAddModule<MeshRotationModule>().YawDegrees = new DiscreteFloatRange(0, 90, 4);
         particleAsset.Emitters.Add(emitter);
         var particleJson = new JObject();
-        ParticleEffectAssetJsonWriter.Save(particleAsset, particleJson);
+        FixedGroupParticleDocument.Save(particleAsset, particleJson);
         Assert.Equal(3, (int)particleJson["version"]!);
 
         var asset = new VisualEffectAsset();
