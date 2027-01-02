@@ -100,34 +100,45 @@ public static partial class ParticleEffectAssetJsonSerializer
             StartDelay = node["start_delay"]?.GetSingle() ?? 0.0f,
             MaxParticles = node["max_particles"]?.GetInt32() ?? 1000,
         };
-        string forcesPath = "simulation.";
         if (version >= ParticleEffectAsset.ModuleStackVersion)
         {
             LoadStack(emitter, node, emitterIndex);
-            forcesPath = "modules.";
+            if (!allowIncompleteConfiguration)
+            {
+                RefuseStackConfiguration(emitter, emitterIndex);
+            }
         }
         else
         {
             LoadFixedGroups(emitter, node, version, emitterIndex);
-        }
-        if (!allowIncompleteConfiguration && emitter.GetRenderConfigurationError() is { } error)
-        {
-            throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: {error}");
-        }
-        if (!allowIncompleteConfiguration && emitter.GetCollisionConfigurationError() is { } collisionError)
-        {
-            throw new JsonSerializationException($"emitters[{emitterIndex}].collision: {collisionError}");
-        }
-        if (!allowIncompleteConfiguration && ForceModule.GetConfigurationError(emitter.GetEnabled<ForceModule>()) is { } forceError)
-        {
-            throw new JsonSerializationException($"emitters[{emitterIndex}].{forcesPath}{forceError}");
-        }
-        if (!allowIncompleteConfiguration && emitter.FindEnabled<RibbonModule>()?.GetConfigurationError(emitter.MaxParticles) is { } trailError)
-        {
-            throw new JsonSerializationException($"emitters[{emitterIndex}].trail.{trailError}");
+            if (!allowIncompleteConfiguration)
+            {
+                RefuseFixedGroupConfiguration(emitter, emitterIndex);
+            }
         }
         LoadSubEmitters(emitter, node, version, emitterIndex);
         return emitter;
+    }
+
+    // The paths are the ones of the objects the older versions hold.
+    private static void RefuseFixedGroupConfiguration(ParticleEmitterDefinition emitter, int emitterIndex)
+    {
+        if (emitter.GetRenderConfigurationError() is { } error)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].renderer: {error}");
+        }
+        if (emitter.GetCollisionConfigurationError() is { } collisionError)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].collision: {collisionError}");
+        }
+        if (ForceModule.GetConfigurationError(emitter.GetEnabled<ForceModule>()) is { } forceError)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].simulation.{forceError}");
+        }
+        if (emitter.FindEnabled<RibbonModule>()?.GetConfigurationError(emitter.MaxParticles) is { } trailError)
+        {
+            throw new JsonSerializationException($"emitters[{emitterIndex}].trail.{trailError}");
+        }
     }
 
     // The objects of the versions before the module stack, converted into modules.

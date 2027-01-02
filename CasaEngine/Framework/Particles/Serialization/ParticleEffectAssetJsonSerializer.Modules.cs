@@ -84,6 +84,51 @@ public static partial class ParticleEffectAssetJsonSerializer
         }
     }
 
+    // The paths name the module of the file by its index, switched-off modules counted.
+    private static void RefuseStackConfiguration(ParticleEmitterDefinition emitter, int emitterIndex)
+    {
+        string PathOf(EmitterModule module) => $"emitters[{emitterIndex}].modules[{emitter.Modules.IndexOf(module)}]";
+
+        if (emitter.GetRenderConfigurationError() is { } error)
+        {
+            throw new JsonSerializationException($"{PathOf(ModuleOfRenderError(emitter, error))}: {error}");
+        }
+
+        if (emitter.GetCollisionConfigurationError() is { } collisionError)
+        {
+            throw new JsonSerializationException($"{PathOf(emitter.FindEnabled<GroundModule>())}: {collisionError}");
+        }
+
+        foreach (ForceModule force in emitter.GetEnabled<ForceModule>())
+        {
+            if (force.GetSettingError() is { } forceError)
+            {
+                throw new JsonSerializationException($"{PathOf(force)} ({force.Type.Key}) {forceError}");
+            }
+        }
+
+        if (emitter.FindEnabled<RibbonModule>() is { } ribbon && ribbon.GetConfigurationError(emitter.MaxParticles) is { } ribbonError)
+        {
+            throw new JsonSerializationException($"{PathOf(ribbon)}.{ribbonError}");
+        }
+    }
+
+    // A setting of the rotation of a mesh is named where it is; anything else about the drawing, at the draw module.
+    private static EmitterModule ModuleOfRenderError(ParticleEmitterDefinition emitter, string error)
+    {
+        if (error != emitter.GetMeshRotationConfigurationError())
+        {
+            return emitter.Draw;
+        }
+
+        return emitter.FirstMeshRotationKey switch
+        {
+            "mesh_alignment" => emitter.Draw,
+            "angular_retention" => emitter.FindEnabled<GroundModule>(),
+            _ => emitter.FindEnabled<MeshRotationModule>(),
+        };
+    }
+
     private static EmitterModule LoadModule(JToken token, string path)
     {
         if (token is not JObject node)

@@ -51,6 +51,29 @@ public sealed class ParticleStackStrictReadingTests
         Assert.Equal(message, error.Message);
     }
 
+    // The index is the one of the file, whatever modules are switched off before the wrong one.
+    [Theory]
+    [InlineData("{\"type\":\"vortex\",\"axis\":{\"x\":0,\"y\":0,\"z\":0}}", "emitters[0].modules[3] (vortex) axis cannot be zero.")]
+    [InlineData("{\"type\":\"ground\",\"ground_height\":0,\"restitution\":2}", "emitters[0].modules[3]: restitution must be in [0, 1].")]
+    [InlineData("{\"type\":\"ribbon\",\"width\":0}", "emitters[0].modules[3].width must be finite and greater than zero.")]
+    [InlineData("{\"type\":\"mesh_rotation\",\"angular_damping\":1}", "emitters[0].modules[3]: mesh_angular_damping requires Mesh render mode.")]
+    [InlineData("{\"type\":\"draw\",\"render_mode\":\"Mesh\"}", "emitters[0].modules[3]: Mesh rendering requires a static model asset.")]
+    public void AValueTheEmitterDoesNotAccept_IsRefusedWithTheIndexOfItsModule(string module, string message)
+    {
+        JObject document = Document(new JObject { ["type"] = "rate" });
+        var emitter = (JObject)document.SelectToken("emitters[0]")!;
+        emitter["simulation_space"] = "World";
+        emitter["modules"] = new JArray(
+            new JObject { ["type"] = "rate" },
+            new JObject { ["type"] = "gravity" },
+            new JObject { ["type"] = "orbit", ["enabled"] = false, ["strength"] = new JObject { ["min"] = 1, ["max"] = 1 } },
+            JObject.Parse(module));
+
+        var error = Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(document));
+
+        Assert.Equal(message, error.Message);
+    }
+
     [Fact]
     public void AnEmptyCurveOfAnOlderFile_IsSavedAsOneThatReadsTheSameAndCanBeReadBack()
     {

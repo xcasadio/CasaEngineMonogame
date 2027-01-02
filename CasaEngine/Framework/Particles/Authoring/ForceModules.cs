@@ -91,19 +91,22 @@ public abstract class ForceModule : EmitterModule
     };
 
     /// <summary>The first configuration error of a list of forces, with the index and the type of the force, or null.</summary>
+    /// <summary>What the settings of this force do not accept, or null.</summary>
+    internal string GetSettingError()
+        => !Enum.IsDefined(From) ? "from must be a point or an axis."
+            : !Enum.IsDefined(Space) ? "space must be local or world."
+            : !IsFinite(Center) ? "center must be finite."
+            : !IsFinite(Axis) ? "axis must be finite."
+            : Axis == Vector3.Zero ? "axis cannot be zero."
+            : OverLifetime == null ? "over_lifetime is missing."
+            : null;
+
     internal static string GetConfigurationError(IReadOnlyList<ForceModule> forces)
     {
         for (int index = 0; index < forces.Count; index++)
         {
             ForceModule force = forces[index];
-            string error = !Enum.IsDefined(force.From) ? "from must be a point or an axis."
-                : !Enum.IsDefined(force.Space) ? "space must be local or world."
-                : !IsFinite(force.Center) ? "center must be finite."
-                : !IsFinite(force.Axis) ? "axis must be finite."
-                : force.Axis == Vector3.Zero ? "axis cannot be zero."
-                : force.OverLifetime == null ? "over_lifetime is missing."
-                : null;
-            if (error != null)
+            if (force.GetSettingError() is { } error)
             {
                 return $"forces[{index}] ({force.ForceType.ToString().ToLowerInvariant()}) {error}";
             }

@@ -85,7 +85,7 @@ public sealed class ParticleMeshTests
             Assert.Single(asset.Validate()), StringComparison.OrdinalIgnoreCase);
         var document = new JObject();
         ParticleEffectAssetJsonWriter.Save(asset, document);
-        Assert.Contains("emitters[0].renderer", Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(document)).Message);
+        Assert.Contains("emitters[0].modules[", Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(document)).Message);
     }
 
     [GpuFact]
