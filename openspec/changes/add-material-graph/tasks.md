@@ -126,11 +126,12 @@ Tailles : S petite, M moyenne, L grande.
   - Tests : chaque ligne du tableau de D8 ; scénarios « Enregistrement sûr » et « Ligne fautive » ; erreur dans le gabarit ; coût égal à celui de 0.2.
   - Commit : `feat(materials): save a material graph with its generated files`
   - Fait. La première moitié (`MaterialGraphBuild`, compilation) ne touche rien du projet et peut tourner hors du fil du jeu ; la seconde (`MaterialGraphFiles`) écrit. `CasaEngine.EditorServices` référence désormais `CasaEngine.Shaders`. La question à l'auteur avant d'écraser et le message d'un gabarit ancien sont des écrans de l'étape 3 : le service rend la liste des fichiers et la réponse.
-- [ ] ⏳ 2.5 (S) Ajouter à l'exemple le bouclier (trois matériaux) et la dissolution, sous forme de fichiers.
+- [x] ✅ 2.5 (S) Ajouter à l'exemple le bouclier (trois matériaux) et la dissolution, sous forme de fichiers.
   - Dépend de : 2.4.
   - Tests : les fichiers générés du dépôt sont ceux que le traducteur produit ; trois variantes pour une compilation ; captures.
   - Documentation : README de l'exemple, limite des ombres.
   - Commit : `feat(samples): add a shield and a dissolve material graph`
+  - Fait. `GraphWorld.world` : trois boucliers (un seul effet) et une dissolution ; `MaterialWorld` est inchangé. Les ombres de ces quatre matériaux sont coupées. Essayé le 2027-01-02 sur une copie de l'exemple, en édition, en Play et dans l'aperçu de matériau ; le jeu publié n'a pas été relancé.
 
 **Point de livraison** : un graphe écrit en JSON, ou par un agent, fonctionne.
 

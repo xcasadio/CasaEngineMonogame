@@ -1,0 +1,302 @@
+{
+  "version": 1,
+  "shader_asset_id": "3a7e0021-9d24-4c61-b0a5-6e2f1c8a4b10",
+  "definition_asset_id": "3a7e0022-9d24-4c61-b0a5-6e2f1c8a4b10",
+  "surface": "Transparent",
+  "two_sided": false,
+  "nodes": [
+    {
+      "id": "base",
+      "type": "lerp",
+      "position": [
+        2080.0,
+        0.0
+      ],
+      "inputs": {
+        "a": 0.25
+      }
+    },
+    {
+      "id": "cells",
+      "type": "smoothstep",
+      "position": [
+        1300.0,
+        0.0
+      ],
+      "inputs": {
+        "max": 0.7,
+        "min": 0.45
+      }
+    },
+    {
+      "id": "clamped",
+      "type": "saturate",
+      "position": [
+        1820.0,
+        0.0
+      ]
+    },
+    {
+      "id": "color",
+      "type": "color",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "key": "color",
+      "name": "Shield color",
+      "default": {
+        "r": 64,
+        "g": 160,
+        "b": 255,
+        "a": 255
+      }
+    },
+    {
+      "id": "energy",
+      "type": "add",
+      "position": [
+        1560.0,
+        0.0
+      ]
+    },
+    {
+      "id": "fast",
+      "type": "panner",
+      "position": [
+        520.0,
+        0.0
+      ]
+    },
+    {
+      "id": "glow",
+      "type": "multiply",
+      "position": [
+        520.0,
+        160.0
+      ]
+    },
+    {
+      "id": "mixed",
+      "type": "lerp",
+      "position": [
+        1040.0,
+        0.0
+      ]
+    },
+    {
+      "id": "noise_fast",
+      "type": "noise",
+      "position": [
+        780.0,
+        0.0
+      ],
+      "inputs": {
+        "scale": 11.0
+      }
+    },
+    {
+      "id": "noise_slow",
+      "type": "noise",
+      "position": [
+        520.0,
+        320.0
+      ],
+      "inputs": {
+        "scale": 6.0
+      }
+    },
+    {
+      "id": "out",
+      "type": "surface",
+      "position": [
+        2600.0,
+        0.0
+      ]
+    },
+    {
+      "id": "power",
+      "type": "number",
+      "position": [
+        0.0,
+        160.0
+      ],
+      "key": "power",
+      "name": "Edge width",
+      "default": 3.0,
+      "min": 0.5,
+      "max": 8.0
+    },
+    {
+      "id": "rim",
+      "type": "fresnel",
+      "position": [
+        260.0,
+        0.0
+      ]
+    },
+    {
+      "id": "slow",
+      "type": "panner",
+      "position": [
+        260.0,
+        160.0
+      ]
+    },
+    {
+      "id": "speed",
+      "type": "number",
+      "position": [
+        0.0,
+        320.0
+      ],
+      "key": "speed",
+      "name": "Flow speed",
+      "default": 0.15,
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "id": "speed_fast",
+      "type": "multiply",
+      "position": [
+        260.0,
+        320.0
+      ],
+      "inputs": {
+        "b": -1.7
+      }
+    },
+    {
+      "id": "tone",
+      "type": "multiply",
+      "position": [
+        2340.0,
+        0.0
+      ]
+    }
+  ],
+  "links": [
+    {
+      "from": "clamped",
+      "output": "value",
+      "to": "base",
+      "input": "t"
+    },
+    {
+      "from": "mixed",
+      "output": "value",
+      "to": "cells",
+      "input": "value"
+    },
+    {
+      "from": "energy",
+      "output": "value",
+      "to": "clamped",
+      "input": "value"
+    },
+    {
+      "from": "cells",
+      "output": "value",
+      "to": "energy",
+      "input": "a"
+    },
+    {
+      "from": "rim",
+      "output": "value",
+      "to": "energy",
+      "input": "b"
+    },
+    {
+      "from": "speed_fast",
+      "output": "value",
+      "to": "fast",
+      "input": "speed"
+    },
+    {
+      "from": "rim",
+      "output": "value",
+      "to": "glow",
+      "input": "a"
+    },
+    {
+      "from": "color",
+      "output": "color",
+      "to": "glow",
+      "input": "b"
+    },
+    {
+      "from": "noise_slow",
+      "output": "value",
+      "to": "mixed",
+      "input": "a"
+    },
+    {
+      "from": "noise_fast",
+      "output": "value",
+      "to": "mixed",
+      "input": "b"
+    },
+    {
+      "from": "fast",
+      "output": "uv",
+      "to": "noise_fast",
+      "input": "uv"
+    },
+    {
+      "from": "slow",
+      "output": "uv",
+      "to": "noise_slow",
+      "input": "uv"
+    },
+    {
+      "from": "tone",
+      "output": "value",
+      "to": "out",
+      "input": "color"
+    },
+    {
+      "from": "glow",
+      "output": "value",
+      "to": "out",
+      "input": "emissive"
+    },
+    {
+      "from": "clamped",
+      "output": "value",
+      "to": "out",
+      "input": "opacity"
+    },
+    {
+      "from": "power",
+      "output": "value",
+      "to": "rim",
+      "input": "power"
+    },
+    {
+      "from": "speed",
+      "output": "value",
+      "to": "slow",
+      "input": "speed"
+    },
+    {
+      "from": "speed",
+      "output": "value",
+      "to": "speed_fast",
+      "input": "a"
+    },
+    {
+      "from": "base",
+      "output": "value",
+      "to": "tone",
+      "input": "a"
+    },
+    {
+      "from": "color",
+      "output": "color",
+      "to": "tone",
+      "input": "b"
+    }
+  ],
+  "comments": []
+}

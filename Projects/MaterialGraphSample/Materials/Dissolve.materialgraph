@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "shader_asset_id": "3a7e0031-9d24-4c61-b0a5-6e2f1c8a4b10",
+  "definition_asset_id": "3a7e0032-9d24-4c61-b0a5-6e2f1c8a4b10",
+  "surface": "Masked",
+  "two_sided": true,
+  "nodes": [
+    {
+      "id": "amount",
+      "type": "number",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "key": "amount",
+      "name": "Dissolved",
+      "default": 0.4,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "id": "base",
+      "type": "texture",
+      "position": [
+        0.0,
+        160.0
+      ],
+      "key": "base",
+      "name": "Base texture"
+    },
+    {
+      "id": "edge",
+      "type": "color",
+      "position": [
+        0.0,
+        320.0
+      ],
+      "key": "edge",
+      "name": "Edge color",
+      "default": {
+        "r": 255,
+        "g": 140,
+        "b": 40,
+        "a": 255
+      }
+    },
+    {
+      "id": "glow",
+      "type": "multiply",
+      "position": [
+        1040.0,
+        0.0
+      ]
+    },
+    {
+      "id": "grain",
+      "type": "noise",
+      "position": [
+        0.0,
+        480.0
+      ],
+      "inputs": {
+        "scale": 7.0
+      }
+    },
+    {
+      "id": "inner",
+      "type": "step",
+      "position": [
+        520.0,
+        0.0
+      ]
+    },
+    {
+      "id": "inner_limit",
+      "type": "add",
+      "position": [
+        260.0,
+        0.0
+      ],
+      "inputs": {
+        "b": 0.08
+      }
+    },
+    {
+      "id": "kept",
+      "type": "step",
+      "position": [
+        260.0,
+        160.0
+      ]
+    },
+    {
+      "id": "out",
+      "type": "surface",
+      "position": [
+        1300.0,
+        0.0
+      ]
+    },
+    {
+      "id": "rim",
+      "type": "subtract",
+      "position": [
+        780.0,
+        0.0
+      ]
+    }
+  ],
+  "links": [
+    {
+      "from": "rim",
+      "output": "value",
+      "to": "glow",
+      "input": "a"
+    },
+    {
+      "from": "edge",
+      "output": "color",
+      "to": "glow",
+      "input": "b"
+    },
+    {
+      "from": "inner_limit",
+      "output": "value",
+      "to": "inner",
+      "input": "edge"
+    },
+    {
+      "from": "grain",
+      "output": "value",
+      "to": "inner",
+      "input": "value"
+    },
+    {
+      "from": "amount",
+      "output": "value",
+      "to": "inner_limit",
+      "input": "a"
+    },
+    {
+      "from": "amount",
+      "output": "value",
+      "to": "kept",
+      "input": "edge"
+    },
+    {
+      "from": "grain",
+      "output": "value",
+      "to": "kept",
+      "input": "value"
+    },
+    {
+      "from": "base",
+      "output": "color",
+      "to": "out",
+      "input": "color"
+    },
+    {
+      "from": "glow",
+      "output": "value",
+      "to": "out",
+      "input": "emissive"
+    },
+    {
+      "from": "kept",
+      "output": "value",
+      "to": "out",
+      "input": "opacity_mask"
+    },
+    {
+      "from": "kept",
+      "output": "value",
+      "to": "rim",
+      "input": "a"
+    },
+    {
+      "from": "inner",
+      "output": "value",
+      "to": "rim",
+      "input": "b"
+    }
+  ],
+  "comments": []
+}

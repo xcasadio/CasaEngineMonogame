@@ -59,6 +59,72 @@
       "name": "Ground",
       "file_name": "Materials\\Ground.material",
       "asset_type": "material"
+    },
+    {
+      "id": "3a7e0020-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "GraphWorld",
+      "file_name": "GraphWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "3a7e0021-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Shield",
+      "file_name": "Materials\\Shield.fx",
+      "asset_type": "fx"
+    },
+    {
+      "id": "3a7e0022-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Shield-type",
+      "file_name": "Materials\\Shield.matdef",
+      "asset_type": "matdef"
+    },
+    {
+      "id": "3a7e0026-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Shield-graph",
+      "file_name": "Materials\\Shield.materialgraph",
+      "asset_type": "materialgraph"
+    },
+    {
+      "id": "3a7e0031-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Dissolve",
+      "file_name": "Materials\\Dissolve.fx",
+      "asset_type": "fx"
+    },
+    {
+      "id": "3a7e0032-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Dissolve-type",
+      "file_name": "Materials\\Dissolve.matdef",
+      "asset_type": "matdef"
+    },
+    {
+      "id": "3a7e0036-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Dissolve-graph",
+      "file_name": "Materials\\Dissolve.materialgraph",
+      "asset_type": "materialgraph"
+    },
+    {
+      "id": "3a7e0023-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "ShieldBlue",
+      "file_name": "Materials\\ShieldBlue.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "3a7e0024-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "ShieldRed",
+      "file_name": "Materials\\ShieldRed.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "3a7e0025-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "ShieldGold",
+      "file_name": "Materials\\ShieldGold.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "3a7e0033-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Dissolve",
+      "file_name": "Materials\\Dissolve.material",
+      "asset_type": "material"
     }
   ]
 }

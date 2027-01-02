@@ -104,6 +104,10 @@ The first lines of the generated effect hold the version of the template and has
 - A copy of a `.materialgraph` file keeps the ids of its generated files: saving the copy replaces the files of the original.
 - The shadow of a masked or transparent material stays solid.
 
+## Example
+
+`Projects/MaterialGraphSample` holds two graphs, their generated files, and `GraphWorld.world`: three energy shields that share one effect, and a dissolve.
+
 ## Links
 
 - [ADR-0659](../decisions/0659-a-material-graph-fills-an-engine-template.md)
