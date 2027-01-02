@@ -147,34 +147,46 @@ public sealed class EditorPluginBuildService
         }
 
         // Carried by the result: an abandoned build may still run when the next one starts.
-        var folderOfBuild = new EditorScratchFolder(
-            Path.Combine(projectPath, ".casaeditor", "plugin-build"), $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Environment.ProcessId}");
-        var root = folderOfBuild.Path;
-        var outputs = new List<(PluginBuildModule, string)>();
-        var sourceLists = new Dictionary<PluginBuildModule, IReadOnlyList<string>>();
-        foreach (var module in modules)
+        var builds = Path.Combine(projectPath, ".casaeditor", "plugin-build");
+        var folderOfBuild = new EditorScratchFolder(builds, Path.GetFileName(EditorScratchFolder.NewFolderPath(builds, string.Empty)));
+        var handedOver = false;
+        try
         {
-            var folder = Path.Combine(root, module.OwnerId, module.Kind.ToString());
-            sourceLists[module] = EditorScriptReloadCoordinator.ListSources(module.CsprojPath);
-            cancellation.ThrowIfCancellationRequested();
-            var assemblyFileName = Path.GetFileName(module.AssemblyPath);
-            var result = _build != null
-                ? _build(module.CsprojPath, folder, assemblyFileName)
-                : EditorScriptBuildService.Build(module.CsprojPath, folder, assemblyFileName, cancellation: cancellation);
-            if (!result.Success)
+            var root = folderOfBuild.Path;
+            var outputs = new List<(PluginBuildModule, string)>();
+            var sourceLists = new Dictionary<PluginBuildModule, IReadOnlyList<string>>();
+            foreach (var module in modules)
             {
-                Logs.WriteError($"The {module.Kind} module of '{module.OwnerId}' does not build: nothing was replaced.");
-                folderOfBuild.Dispose();
-                return new PluginBuildResult
+                var folder = Path.Combine(root, module.OwnerId, module.Kind.ToString());
+                sourceLists[module] = EditorScriptReloadCoordinator.ListSources(module.CsprojPath);
+                cancellation.ThrowIfCancellationRequested();
+                var assemblyFileName = Path.GetFileName(module.AssemblyPath);
+                var result = _build != null
+                    ? _build(module.CsprojPath, folder, assemblyFileName)
+                    : EditorScriptBuildService.Build(module.CsprojPath, folder, assemblyFileName, cancellation: cancellation);
+                if (!result.Success)
                 {
-                    Success = false, FailedModule = module, Errors = result.Errors, CompilerNotStarted = result.CompilerNotStarted,
-                };
+                    Logs.WriteError($"The {module.Kind} module of '{module.OwnerId}' does not build: nothing was replaced.");
+                    return new PluginBuildResult
+                    {
+                        Success = false, FailedModule = module, Errors = result.Errors, CompilerNotStarted = result.CompilerNotStarted,
+                    };
+                }
+
+                outputs.Add((module, result.OutputAssemblyPath!));
             }
 
-            outputs.Add((module, result.OutputAssemblyPath!));
+            handedOver = true;
+            return new PluginBuildResult { Success = true, Outputs = outputs, Sources = sourceLists, Folder = folderOfBuild };
         }
-
-        return new PluginBuildResult { Success = true, Outputs = outputs, Sources = sourceLists, Folder = folderOfBuild };
+        finally
+        {
+            // Without a successful result, nobody else can delete the folder.
+            if (!handedOver)
+            {
+                folderOfBuild.Dispose();
+            }
+        }
     }
 
     /// <summary>

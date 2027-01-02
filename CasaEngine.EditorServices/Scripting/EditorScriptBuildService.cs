@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices.Plugins;
 using CasaEngine.Processes;
 
 namespace CasaEngine.EditorServices.Scripting;
@@ -14,7 +16,7 @@ namespace CasaEngine.EditorServices.Scripting;
 /// </summary>
 public static class EditorScriptBuildService
 {
-    /// <summary>The name of the folder of one build: the date it started.</summary>
+    /// <summary>The start of the name of the folder of one build: the date it started. A short identifier follows it.</summary>
     internal const string BuildDirectoryNameFormat = "yyyyMMdd-HHmmss-fff";
 
     /// <summary>A file of a build folder that exists while its build runs: such a folder is not to be removed.</summary>
@@ -140,6 +142,8 @@ public static class EditorScriptBuildService
         buildDirectory = NewBuildDirectory(outputRootDirectory);
         var startedUtc = DateTime.UtcNow;
         Directory.CreateDirectory(buildDirectory);
+        // Declared before the marker and the compiler, so disposed after them: it can then delete the folder.
+        using var folder = new BuildFolder(buildDirectory);
         // The system deletes it when the build ends, also when the editor is killed.
         using var runningMarker = new FileStream(
             Path.Combine(buildDirectory, RunningMarkerName), FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
@@ -253,6 +257,7 @@ public static class EditorScriptBuildService
         }
 
         Logs.WriteInfo($"Gameplay scripts built: {assemblyPath}");
+        folder.Keep = true;
         return new ScriptBuildResult
         {
             Success = true,
@@ -274,7 +279,46 @@ public static class EditorScriptBuildService
     }
 
     private static string NewBuildDirectory(string outputRootDirectory)
-        => Path.Combine(Path.GetFullPath(outputRootDirectory), DateTime.UtcNow.ToString(BuildDirectoryNameFormat));
+        => EditorScratchFolder.NewFolderPath(
+            Path.GetFullPath(outputRootDirectory), DateTime.UtcNow.ToString(BuildDirectoryNameFormat, CultureInfo.InvariantCulture) + "-");
+
+    /// <summary>The date at the start of the name of a build folder; false for a folder that was not named here.</summary>
+    internal static bool TryReadBuildDate(string folderName, out string date)
+    {
+        var length = BuildDirectoryNameFormat.Length;
+        date = folderName.Length > length ? folderName[..length] : folderName;
+        var isNamedHere = folderName.Length == date.Length
+            || (folderName.Length == length + 1 + EditorScratchFolder.BuildIdLength && folderName[length] == '-'
+                && folderName.AsSpan(length + 1).IndexOfAnyExcept("0123456789abcdef") < 0);
+        return isNamedHere && DateTime.TryParseExact(date, BuildDirectoryNameFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+    }
+
+    /// <summary>Deletes a build folder; what is in use is left for the cleaning of a later build.</summary>
+    internal static void TryDeleteBuild(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // In use: a later build will remove it.
+        }
+    }
+
+    // Deletes the folder of a build that ends without an assembly to load: failed, cancelled or interrupted by an exception.
+    private sealed class BuildFolder(string path) : IDisposable
+    {
+        public bool Keep { get; set; }
+
+        public void Dispose()
+        {
+            if (!Keep)
+            {
+                TryDeleteBuild(path);
+            }
+        }
+    }
 
     // The editor and MSBuild compare the dates of the sources with those of the assemblies. Dated at the start of the build,
     // an assembly is older than a source saved while the compiler ran, which is then built again.

@@ -23,6 +23,24 @@ internal sealed class EditorScratchFolder : IDisposable
 
     public string Path { get; }
 
+    // Eight characters, because the paths of a build are already long; drawn again when a folder has them already.
+    internal const int BuildIdLength = 8;
+
+    /// <summary>A folder of <paramref name="parent"/> that does not exist: <paramref name="prefix"/> followed by a short identifier.</summary>
+    /// <param name="draw">Replaces the identifiers in the tests.</param>
+    internal static string NewFolderPath(string parent, string prefix, Func<string>? draw = null)
+    {
+        string path;
+        do
+        {
+            var id = draw != null ? draw() : Guid.NewGuid().ToString("N")[..BuildIdLength];
+            path = System.IO.Path.Combine(parent, prefix + id);
+        }
+        while (Directory.Exists(path));
+
+        return path;
+    }
+
     /// <summary>Deletes the folder. What is still open in it is left for the next editor.</summary>
     public void Dispose()
     {

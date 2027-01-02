@@ -295,6 +295,66 @@ public class EditorScriptBuildServiceTests
         }
     }
 
+    // Failed, cancelled or interrupted by an exception: a build without a result to load keeps no folder.
+    [Theory]
+    [InlineData("fails")]
+    [InlineData("cancelled")]
+    [InlineData("throws")]
+    public void Build_WithoutAnAssemblyToLoad_LeavesNoFolder(string end)
+    {
+        string directory = CreateFixtureProject("public class Script { }");
+        try
+        {
+            using var cancellation = new CancellationTokenSource();
+            Action<Process> started = _ =>
+            {
+                if (end == "cancelled")
+                {
+                    cancellation.Cancel();
+                }
+                else if (end == "throws")
+                {
+                    throw new InvalidOperationException("on purpose");
+                }
+            };
+
+            Exception failure = Record.Exception(() => BuildWithAFailingCompiler(directory, cancellation.Token, started));
+
+            Assert.Equal(end != "fails", failure != null);
+            Assert.Empty(Directory.GetDirectories(Path.Combine(directory, "build-output")));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    // A name made of the time alone is shared by two builds of the same millisecond, which a test cannot provoke for sure.
+    [Fact]
+    public void Build_NamesItsFolderAfterItsStartAndAnIdentifierOfItsOwn()
+    {
+        string directory = CreateFixtureProject("public class Script { }");
+        try
+        {
+            var result = BuildWithAFailingCompiler(directory, CancellationToken.None, started: null);
+
+            Assert.Matches("^[0-9]{8}-[0-9]{6}-[0-9]{3}-[0-9a-f]{8}$", Path.GetFileName(result.BuildDirectory));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    private static ScriptBuildResult BuildWithAFailingCompiler(string directory, CancellationToken cancellation, Action<Process> started)
+    {
+        string compiler = Path.Combine(directory, "compiler.cmd");
+        File.WriteAllText(compiler, "@echo off\r\nexit /b 1\r\n");
+        return EditorScriptBuildService.BuildWithCompiler(
+            compiler, Path.Combine(directory, "FixtureScripts.csproj"), Path.Combine(directory, "build-output"),
+            cancellation: cancellation, started: started);
+    }
+
     [Fact]
     public void Build_MissingCsproj_FailsCleanly()
     {
