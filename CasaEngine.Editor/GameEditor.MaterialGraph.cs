@@ -97,14 +97,14 @@ public partial class GameEditor
         return true;
     }
 
-    // By the file a document has now: a renamed graph is still the same document, under the id of its first path.
+    // By the file a document has now: a renamed graph is still the same document, under the id of its first path. A tab that
+    // cannot follow its file is not that file's: a graph created again under the name of a deleted one gets its own tab.
     internal static string FindMaterialGraphPanelId(IReadOnlyDictionary<string, MaterialGraphPanel> panels, string fullPath)
     {
         string wanted = Path.GetFullPath(fullPath);
         foreach (var pair in panels)
         {
-            pair.Value.TryFollowFile(out _);
-            if (string.Equals(Path.GetFullPath(pair.Value.FullPath), wanted, StringComparison.OrdinalIgnoreCase))
+            if (pair.Value.TryFollowFile(out _) && string.Equals(Path.GetFullPath(pair.Value.FullPath), wanted, StringComparison.OrdinalIgnoreCase))
             {
                 return pair.Key;
             }
@@ -207,7 +207,8 @@ public partial class GameEditor
     // Saving the graph the author is in brings its generated files up to date even when the graph is not modified: that is
     // how the question about files changed by hand comes back after No, and after a regeneration that kept them.
     internal static bool MaterialGraphNeedsSave(bool dirty, bool active, MaterialGraphPanel panel)
-        => dirty || (active && panel.ReadOnlyReason == null && !panel.HasExternalConflict() && File.Exists(panel.FullPath));
+        => dirty || (active && panel.ReadOnlyReason == null && panel.TryFollowFile(out _) && !panel.HasExternalConflict()
+            && File.Exists(panel.FullPath));
 
     private bool TrySaveMaterialGraphDocument(string panelId, MaterialGraphPanel panel)
     {
@@ -222,7 +223,7 @@ public partial class GameEditor
         {
             WarnSaveFailed(errorMessage);
             // The way out is in the message, which the log alone does not show.
-            if (!File.Exists(panel.FullPath) && !_automationOptions.HasAutomation)
+            if (!_automationOptions.HasAutomation)
             {
                 _messageBoxes.ShowMessage("Material Graph", errorMessage);
             }
