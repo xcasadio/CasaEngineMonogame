@@ -22,6 +22,7 @@ public sealed class MaterialGraphRegeneration
     private string _pendingFile;
     private string _pendingVersion;
     private int _generated;
+    private int _left;
 
     /// <param name="graphFiles">The graph files, relative to the project, as <see cref="FindOutdated"/> gives them.</param>
     public MaterialGraphRegeneration(IReadOnlyList<string> graphFiles,
@@ -80,6 +81,9 @@ public sealed class MaterialGraphRegeneration
     {
         if (_projectPath != EngineEnvironment.ProjectPath)
         {
+            _left += _remaining.Count + (_pending == null ? 0 : 1);
+            _remaining.Clear();
+            _pending = null;
             return true;
         }
 
@@ -123,6 +127,11 @@ public sealed class MaterialGraphRegeneration
         get
         {
             var summary = new StringBuilder($"Regenerated {_generated} of {Count} material graphs.");
+            if (_left > 0)
+            {
+                summary.Append($"\n\nThe project was changed: the {_left} graphs that were left were not regenerated.");
+            }
+
             if (_edited.Count > 0)
             {
                 summary.Append("\n\nChanged by hand, so kept as they are (save the graph to be asked about them):\n")

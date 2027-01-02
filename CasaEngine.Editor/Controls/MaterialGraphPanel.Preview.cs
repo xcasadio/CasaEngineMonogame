@@ -79,6 +79,7 @@ internal sealed partial class MaterialGraphPanel
         CancelApply();
         // A graph that cannot be compiled keeps the request, for when it is fixed.
         _applyNeeded = _readOnlyReason == null && !_validation.CanGenerate;
+        ShowProblems();
         if (_readOnlyReason != null || !_validation.CanGenerate)
         {
             return false;
@@ -258,6 +259,11 @@ internal sealed partial class MaterialGraphPanel
         int settings = SettingCount = _validation.Reached.Count(node => MaterialGraphNodeTypes.IsParameter(node.Type));
         string instructions = AppliedBuild == null ? "-" : AppliedBuild.AddedInstructions.ToString(System.Globalization.CultureInfo.InvariantCulture);
         CostText = $"Added instructions: {instructions}   Textures: {textures}/{MaterialGraphValidation.MaxTextures}   Settings: {settings}";
+        // Without Auto apply nothing else tells that what is shown is not the graph on screen.
+        if (!AutoApply && _applyNeeded)
+        {
+            CostText += "   Preview out of date: press Apply";
+        }
 
         MarkNodes(errors, warnings);
         if (_messages != null)

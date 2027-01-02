@@ -302,7 +302,8 @@ public partial class GameEditor
     }
 
     private bool CanRegenerateMaterialGraphs
-        => _materialGraphRegeneration == null && !string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath);
+        => _materialGraphRegeneration == null && _playModeService?.IsPlaySessionActive != true
+            && !string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath);
 
     // Opening a project rewrites nothing: the author is told, and asks for it.
     private void ReportOutdatedMaterialGraphs()

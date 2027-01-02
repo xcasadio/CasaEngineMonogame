@@ -14,6 +14,21 @@ namespace CasaEngine.Editor.Controls;
 // the gesture of the view, so it is one entry of the history. A refused one changes nothing and gives its reason.
 internal sealed partial class MaterialGraphPanel
 {
+    /// <summary>A place for a node whose place nobody chose: under all the others, so that none covers another.</summary>
+    public Vector2 PositionBelowTheNodes()
+    {
+        float bottom = 0;
+        foreach (var node in _document.Nodes)
+        {
+            bottom = Math.Max(bottom, node.Position.Y + NodeSpacing);
+        }
+
+        return new Vector2(0, bottom);
+    }
+
+    // Taller than the tallest node a palette creates.
+    private const float NodeSpacing = 192;
+
     public bool TryAddNode(string type, Vector2 position, out string nodeId, out string error)
     {
         nodeId = null;

@@ -82,9 +82,9 @@ internal static class EditorRemoteMaterialGraphCommands
             call =>
             {
                 RequireEditable(host);
-                Vector2 position = ReadPosition(call);
+                Vector2? position = ReadPosition(call);
                 MaterialGraphPanel panel = Open(call, host, out _);
-                Require(panel.TryAddNode(call.GetString("type", 64), position, out string node, out string error), error);
+                Require(panel.TryAddNode(call.GetString("type", 64), position ?? panel.PositionBelowTheNodes(), out string node, out string error), error);
                 call.Succeed(new { node });
             });
 
@@ -231,11 +231,11 @@ internal static class EditorRemoteMaterialGraphCommands
         settings = panel.SettingCount,
     };
 
-    private static Vector2 ReadPosition(RemoteCall call)
+    private static Vector2? ReadPosition(RemoteCall call)
     {
         if (!call.HasArgument("position"))
         {
-            return Vector2.Zero;
+            return null;
         }
 
         JsonElement position = call.GetArgument("position");

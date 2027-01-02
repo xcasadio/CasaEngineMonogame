@@ -140,7 +140,7 @@ The editor serves 77 commands: the handshake `editor.hello` and `commands.list` 
 | `component.material_override` | `entity_id`, `component_id`, `slot`, `[material]` | Sets the material of a static model slot; `material` omitted or null clears it. | Yes |
 | `material_graph.create` | `name`, `folder` | New graph holding the surface node, added to the asset catalogue; returns its `graph` file. | No |
 | `material_graph.get` | `graph` | Opens the graph and returns it as its file writes it, with `messages` (errors and warnings), `cost` (`added_instructions`, null before a compilation, `textures`, `settings`), `modified` and `read_only`. | — |
-| `material_graph.add_node` | `graph`, `type`, [`position`] | Adds a node and returns its id; a setting gets its name and its key. The surface node cannot be added. | Yes |
+| `material_graph.add_node` | `graph`, `type`, [`position`] | Adds a node and returns its id; a setting gets its name and its key. Without `position`, the node is placed under the others. The surface node cannot be added. | Yes |
 | `material_graph.remove_node` | `graph`, `node` | Removes a node and its wires; the surface node is refused. | Yes |
 | `material_graph.connect` | `graph`, `from`, [`output`], `to`, `input` | Wires two ports by the names the file uses; `output` can be left out when the node has one. A second wire on an input replaces the first. A wire the graph cannot generate is refused. | Yes |
 | `material_graph.disconnect` | `graph`, `to`, `input` | Removes the wire that feeds an input. | Yes |

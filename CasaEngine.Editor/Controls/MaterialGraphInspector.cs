@@ -52,6 +52,8 @@ internal sealed class MaterialGraphInspector
             VerticalAlignment = VerticalAlignment.Stretch,
             EditorRegistry = Inspector.EditorInspectorOptions.CreateEditorRegistry(),
             Margin = new Thickness(6, 0, 6, 6),
+            // The names are short: the default column cuts the longest choice of a list.
+            LabelColumnWidth = 130,
         };
         _root = new MGDockPanel(_window)
         {

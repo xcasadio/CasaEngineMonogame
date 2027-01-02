@@ -47,7 +47,7 @@ The Hierarchy panel is empty. The Inspector shows the values of the selected nod
 
 ## Preview
 
-The preview shows the last graph that compiled, and shows the missing material before the first one. A value of a setting (`Number`, `Color` default) shows at the next frame. Anything that changes the effect (a node, a wire, a value typed on an input, the surface mode, the faces, a texture node's filter, wrap or empty texture) shows after a compilation: `Apply`, or half a second after the last change while `Auto apply` is on, which it is when the graph opens. The automatic Apply does not validate the text being typed in the Inspector, and a graph that cannot be compiled is applied once it is fixed. A compilation writes only under `.cache/material-graphs`: the files of the project and the world change at the save. Textures are empty in the preview, since a material chooses them. `Code` shows the effect of the preview instead of the graph, read only.
+The preview shows the last graph that compiled, and shows the missing material before the first one. A value of a setting (`Number`, `Color` default) shows at the next frame. Anything that changes the effect (a node, a wire, a value typed on an input, the surface mode, the faces, a texture node's filter, wrap or empty texture) shows after a compilation: `Apply`, or half a second after the last change while `Auto apply` is on, which it is when the graph opens. The automatic Apply does not validate the text being typed in the Inspector, and a graph that cannot be compiled is applied once it is fixed. With `Auto apply` off, the toolbar says `Preview out of date: press Apply` while the graph differs from the last Apply. A compilation writes only under `.cache/material-graphs`: the files of the project and the world change at the save. Textures are empty in the preview, since a material chooses them. `Code` shows the effect of the preview instead of the graph, read only.
 
 ## Errors and cost
 
@@ -95,7 +95,7 @@ Ctrl+S or `File > Save` writes the graph at once, then compiles its effect in th
 
 ## Regenerating after an engine update
 
-A generated effect holds a copy of the material template, so it keeps working when the engine changes. Opening a project rewrites nothing: when graphs come from an older template, a message and the log give their number. `Tools > Regenerate material graphs` compiles them one after the other and writes their files, then says how many were regenerated. A generated file changed by hand is kept and named, and so is a graph that does not compile, with its reason. The command works on the files on disk, not on unsaved changes of an open graph.
+A generated effect holds a copy of the material template, so it keeps working when the engine changes. Opening a project rewrites nothing: when graphs come from an older template, a message and the log give their number. `Tools > Regenerate material graphs` compiles them one after the other and writes their files, then says how many were regenerated. A generated file changed by hand is kept and named, and so is a graph that does not compile, with its reason. The command works on the files on disk, not on unsaved changes of an open graph. It is not offered during play mode. Opening another project stops it, and the message says how many graphs were left.
 
 ## Undo and redo
 
