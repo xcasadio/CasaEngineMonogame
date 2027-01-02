@@ -714,7 +714,8 @@ public class ParticleSystemComponent : SceneComponent
             ParticleEmitterDefinition emitter = particleEffectAsset.Emitters[emitterIndex];
             ParticleModule born = emitter.FindModule<ParticleModule>();
             float shapeRadius = emitter.FindEnabled<ShapeModule>() is { } shape ? CalculateShapeRadius(shape) : 0.0f;
-            float particleRadius = MathF.Max(born.Size.Max.X, born.Size.Max.Y) * 0.5f;
+            // Code may remove a fixed module from a definition that is already playing; building a runtime says so.
+            float particleRadius = born != null ? MathF.Max(born.Size.Max.X, born.Size.Max.Y) * 0.5f : 0.0f;
             float radius = MathF.Max(0.5f, shapeRadius + particleRadius);
             bounds.ExpandBy(new Vector3(-radius, -radius, -radius));
             bounds.ExpandBy(new Vector3(radius, radius, radius));

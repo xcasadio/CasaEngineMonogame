@@ -1,5 +1,6 @@
 using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Scene.Entities.Components;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -103,6 +104,22 @@ public sealed class ParticleStackStrictReadingTests
         asset.Emitters[0].FindModule<SizeOverLifeModule>().Curve.Clear();
 
         Assert.Throws<InvalidOperationException>(() => ParticleEffectAssetJsonWriter.Save(asset, new JObject()));
+    }
+
+    // The runtime refuses such a stack with a message; the bounds must not fail before it does.
+    [Fact]
+    public void TheBoundsOfAnEffectWhoseParticleModuleWasRemovedByCode_DoNotFail()
+    {
+        var asset = new ParticleEffectAsset();
+        asset.Load(Document(new JObject { ["type"] = "rate" }));
+        var component = new ParticleSystemComponent();
+        component.SetParticleEffectAsset(asset);
+
+        asset.Emitters[0].Modules.RemoveAll(static module => module is ParticleModule);
+        component.GetBoundingBox();
+
+        var error = Assert.Throws<ArgumentException>(() => component.SetParticleEffectAsset(asset));
+        Assert.Contains("the particle module is missing", error.Message);
     }
 
     private static JObject Document(JObject module)

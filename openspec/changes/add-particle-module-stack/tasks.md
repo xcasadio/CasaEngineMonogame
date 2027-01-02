@@ -74,7 +74,7 @@ Relecture : `revue-particle-module-stack-phase1-2027-01-02.md`. Le défaut 4 (l'
 - [x] ✅ D3 Donner les chemins d'erreur de la version 11 avec le rang du module.
 - [ ] ⏳ D5 Livrer la table des membres C# (D8) dans la documentation.
 - [ ] ⏳ D6 Mettre à jour les documents restés sur l'ancien modèle, dont la commande `jq` du tutoriel, essayée.
-- [ ] ⏳ D7 Donner le message, et non une référence nulle, quand un module fixe a été retiré par du code.
+- [x] ✅ D7 Donner le message, et non une référence nulle, quand un module fixe a été retiré par du code.
 
 ## 2. Éditeur
 
