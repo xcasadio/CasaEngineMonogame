@@ -6,7 +6,7 @@ Périmètre approuvé par l'auteur le 2027-01-02. Branche créée depuis `main` 
 - [x] ✅ 2. `fix(editor)` : les champs de l'éditeur utilisent la lecture partagée. Validation : tests rouges puis verts.
 - [x] ✅ 3. `fix(editor)` : valeur des curseurs de l'Inspector avec un point. Validation : tests rouges puis verts.
 - [x] ✅ 4. `fix(controls)` MGUI : un contrôle n'agit que sur un appui qu'il a reçu. Validation : tests rouges puis verts.
-- [ ] ⏳ 5. `docs` et validation : documentation de l'éditeur, ADR, builds, bundle MGUI.
+- [x] ✅ 5. `docs` et validation : documentation de l'éditeur, ADR, builds, bundle MGUI.
 
 ## Points ouverts
 
