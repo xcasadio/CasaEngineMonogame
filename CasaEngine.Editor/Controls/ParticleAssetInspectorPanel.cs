@@ -327,9 +327,16 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
             return false;
         }
 
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out string followError))
+        {
+            SetStatus(followError);
+            return false;
+        }
+
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, _loadedRelativePath);
         if (!TryLoadAsset(fullPath, out var particleAsset))
         {
+            SetStatus($"Unable to reload {_loadedRelativePath}.");
             return false;
         }
 
@@ -509,13 +516,8 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
         }
     }
 
-    private void ReloadLoadedAsset()
-    {
-        if (!ReloadFromDisk())
-        {
-            SetStatus("Unable to reload particle asset.");
-        }
-    }
+    // A refused or failed reload says why in the status line.
+    internal void ReloadLoadedAsset() => ReloadFromDisk();
 
     private void RefreshInspector()
     {
