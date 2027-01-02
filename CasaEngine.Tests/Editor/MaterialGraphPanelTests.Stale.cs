@@ -73,6 +73,51 @@ public sealed partial class MaterialGraphPanelTests
         Assert.False((bool)canRegenerate.GetValue(editor)!);
     }
 
+    [Fact]
+    public void AfterNoToOverwritingAChangedFile_NoSecondBoxAsks()
+    {
+        var context = new CasaEngine.Editor.History.EditorHistoryContext(
+            CasaEngine.Editor.History.EditorHistoryContextKind.MaterialGraph, "graph-tests-3");
+        string path = Write(new MaterialGraphBuilder().Graph, "Graph.materialgraph");
+        var panel = Load(path, context);
+        Add(panel, MaterialGraphNodeTypes.Time);
+        File.WriteAllText(path, File.ReadAllText(path) + "\n");
+        var (editor, harness) = Editor();
+        Invoke(editor, "AskToOverwriteMaterialGraph", panel, (Action<bool>)(_ => { }));
+        Press(harness, "No");
+
+        Assert.False((bool)Invoke(editor, "TrySaveMaterialGraphDocument", "graph-tests-3", panel));
+
+        for (int frame = 0; frame < 3; frame++)
+        {
+            harness.AdvanceFrame(_clock += 16);
+        }
+
+        Assert.Null(harness.Desktop.OverlayHost.ActiveOverlay);
+    }
+
+    [Fact]
+    public void TabsOfTheSameName_AreToldApartByTheirTitles()
+    {
+        var (deleted, _) = OpenThenDeleteAndCreateAgain();
+        var created = Load(Path.Combine(_folder, "Graph.materialgraph"));
+        Directory.CreateDirectory(Path.Combine(_folder, "Other"));
+        var other = Load(Write(new MaterialGraphBuilder().Graph, Path.Combine("Other", "Graph.materialgraph")));
+        var (editor, _) = Editor();
+        var panels = (Dictionary<string, CasaEngine.Editor.Controls.MaterialGraphPanel>)TestReflection.GetField(
+            typeof(GameEditor), editor, "_materialGraphPanels")!;
+        panels.Add("deleted", deleted);
+        panels.Add("created", created);
+
+        Assert.Equal("Graph (deleted)", (string)Invoke(editor, "GetMaterialGraphDocumentTitle", "deleted"));
+        Assert.Equal("Graph", (string)Invoke(editor, "GetMaterialGraphDocumentTitle", "created"));
+
+        panels.Add("other", other);
+
+        Assert.Equal("Graph (.)", (string)Invoke(editor, "GetMaterialGraphDocumentTitle", "created"));
+        Assert.Equal("Graph (Other)", (string)Invoke(editor, "GetMaterialGraphDocumentTitle", "other"));
+    }
+
     private sealed class PlayingSession : IEditorPlaySessionController
     {
         public bool StartSession() => true;
