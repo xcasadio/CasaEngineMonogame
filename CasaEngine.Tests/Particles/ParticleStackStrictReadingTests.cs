@@ -35,6 +35,22 @@ public sealed class ParticleStackStrictReadingTests
         Assert.Equal("emitters[0].modules[0]." + message, error.Message);
     }
 
+    [Theory]
+    [InlineData("", "max_particle: is not a key of a particle effect.")]
+    [InlineData("emitters[0]", "emitters[0].max_particle: is not a key of an emitter.")]
+    [InlineData("emitters[0].subemitters[0]", "emitters[0].subemitters[0].max_particle: is not a key of this object.")]
+    public void AKeyOfTheEffectThatWouldBeLost_IsRefused(string where, string message)
+    {
+        JObject document = Document(new JObject { ["type"] = "rate" });
+        var emitter = (JObject)document.SelectToken("emitters[0]")!;
+        emitter["subemitters"] = new JArray(new JObject { ["event"] = "Birth", ["target_emitter_id"] = Guid.NewGuid().ToString(), ["count"] = 1 });
+        ((JObject)(where.Length == 0 ? document : document.SelectToken(where)!))["max_particle"] = 50;
+
+        var error = Assert.Throws<JsonSerializationException>(() => new ParticleEffectAsset().Load(document));
+
+        Assert.Equal(message, error.Message);
+    }
+
     [Fact]
     public void AnEmptyCurveOfAnOlderFile_IsSavedAsOneThatReadsTheSameAndCanBeReadBack()
     {

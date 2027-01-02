@@ -12,6 +12,23 @@ public static partial class ParticleEffectAssetJsonSerializer
     // The objects of the versions before the stack, which the stack replaces.
     private static readonly string[] FixedGroupKeys = { "emission", "shape", "initial", "flip", "simulation", "collision", "renderer", "trail" };
 
+    private static readonly string[] EffectKeys = { "id", "name", "type", "version", "schema_version", "seed", "emitters" };
+
+    private static readonly string[] EmitterKeys =
+        { "name", "enabled", "duration", "looping", "start_delay", "max_particles", "simulation_space", "modules", "emitter_id", "subemitters" };
+
+    // A key the reader ignores would be gone from the file at the next save.
+    private static void RefuseOtherEffectKeys(JObject node)
+    {
+        foreach (JProperty property in node.Properties())
+        {
+            if (Array.IndexOf(EffectKeys, property.Name) < 0)
+            {
+                throw new JsonSerializationException($"{property.Name}: is not a key of a particle effect.");
+            }
+        }
+    }
+
     private static void LoadStack(ParticleEmitterDefinition emitter, JObject node, int emitterIndex)
     {
         string path = $"emitters[{emitterIndex}]";
@@ -20,6 +37,14 @@ public static partial class ParticleEffectAssetJsonSerializer
             if (node[key] != null)
             {
                 throw new JsonSerializationException($"{path}.{key}: is not read by particle version {ParticleEffectAsset.ModuleStackVersion}, which holds it in modules.");
+            }
+        }
+
+        foreach (JProperty property in node.Properties())
+        {
+            if (Array.IndexOf(EmitterKeys, property.Name) < 0)
+            {
+                throw new JsonSerializationException($"{path}.{property.Name}: is not a key of an emitter.");
             }
         }
 

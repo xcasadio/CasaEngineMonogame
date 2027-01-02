@@ -70,7 +70,7 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 Relecture : `revue-particle-module-stack-phase1-2027-01-02.md`. Le défaut 4 (l'éditeur ne montre que le premier module de chaque type) est traité par la tâche 2.1.
 
 - [x] ✅ D1 Lire courbes, dégradés et objets imbriqués de la version 11 sans rien laisser tomber ; une courbe sans clé d'un ancien fichier est convertie en une courbe constante à 0, qui se lit de même.
-- [ ] ⏳ D2 Refuser une clé inconnue de la racine ou d'un émetteur en version 11.
+- [x] ✅ D2 Refuser une clé inconnue de la racine ou d'un émetteur en version 11.
 - [ ] ⏳ D3 Donner les chemins d'erreur de la version 11 avec le rang du module.
 - [ ] ⏳ D5 Livrer la table des membres C# (D8) dans la documentation.
 - [ ] ⏳ D6 Mettre à jour les documents restés sur l'ancien modèle, dont la commande `jq` du tutoriel, essayée.

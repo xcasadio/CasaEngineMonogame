@@ -69,7 +69,7 @@ Un `.particle` d'une version antérieure à celle de la pile SHALL se charger sa
 
 ### Requirement: Format de la pile
 
-Un émetteur SHALL s'écrire avec une liste `modules`, dans une nouvelle version de `.particle`. Un enregistrement MUST écrire cette version. `modules` dans une version plus ancienne, un ancien objet fixe dans la nouvelle, un `type` inconnu une clé qui n'est pas un réglage de son module ou une clé inconnue dans l'objet d'un réglage, une courbe sans clé et une clé de courbe ou de dégradé incomplète MUST être refusés avec leur chemin.
+Un émetteur SHALL s'écrire avec une liste `modules`, dans une nouvelle version de `.particle`. Un enregistrement MUST écrire cette version. `modules` dans une version plus ancienne, un ancien objet fixe dans la nouvelle ou un `type` inconnu MUST être refusé avec son chemin.
 
 #### Scenario: Aller-retour
 
@@ -80,6 +80,15 @@ Un émetteur SHALL s'écrire avec une liste `modules`, dans une nouvelle version
 
 - **WHEN** un fichier en nouvelle version contient un objet `simulation`
 - **THEN** le chargement est refusé et l'erreur nomme `emitters[0].simulation`
+
+### Requirement: Rien n'est perdu à la lecture de la nouvelle version
+
+La lecture d'un fichier en nouvelle version MUST refuser avec son chemin ce que l'enregistrement suivant laisserait tomber : une clé inconnue de la racine, d'un émetteur, d'une règle de sous-émission, d'un module ou de l'objet d'un réglage, une courbe sans clé et une clé de courbe ou de dégradé incomplète.
+
+#### Scenario: Faute de frappe
+
+- **WHEN** une clé de courbe s'écrit `vlaue` au lieu de `value`
+- **THEN** le chargement est refusé et l'erreur nomme cette clé
 
 ### Requirement: Enregistrer un ancien fichier sans changer l'image
 

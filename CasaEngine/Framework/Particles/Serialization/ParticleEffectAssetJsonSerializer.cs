@@ -38,6 +38,11 @@ public static partial class ParticleEffectAssetJsonSerializer
             throw new InvalidOperationException($"Particle effect asset version {version} is newer than supported version {ParticleEffectAsset.CurrentVersion}.");
         }
 
+        if (version >= ParticleEffectAsset.ModuleStackVersion)
+        {
+            RefuseOtherEffectKeys(node);
+        }
+
         WriteVersion(node, Math.Max(version, ParticleEffectAsset.LegacyWriteVersion));
 
         asset.Version = ParticleEffectAsset.CurrentVersion;
@@ -186,6 +191,10 @@ public static partial class ParticleEffectAssetJsonSerializer
             if (entries[index] is not JObject rule)
             {
                 throw new JsonSerializationException($"{rulePath}: expected an object.");
+            }
+            if (version >= ParticleEffectAsset.ModuleStackVersion)
+            {
+                RefuseOtherKeys(rule, rulePath, "event", "target_emitter_id", "count");
             }
             string eventName = rule["event"] is { Type: JTokenType.String } eventToken ? eventToken.Value<string>() : null;
             if (!Enum.TryParse(eventName, out ParticleEventKind kind) || !Enum.IsDefined(kind) || kind.ToString() != eventName)
