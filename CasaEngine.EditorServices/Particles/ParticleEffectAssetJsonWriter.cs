@@ -70,7 +70,7 @@ public static class ParticleEffectAssetJsonWriter
         node["modules"] = modules;
     }
 
-    private static JObject SaveModule(EmitterModule module)
+    internal static JObject SaveModule(EmitterModule module)
     {
         var node = new JObject { ["type"] = module.Type.Key };
         if (!module.Enabled)

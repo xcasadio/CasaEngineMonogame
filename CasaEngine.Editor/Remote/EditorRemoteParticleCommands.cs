@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using CasaEngine.Editor.Remote.Protocol;
 using CasaEngine.Editor.Runtime;
-using CasaEngine.Framework.Assets;
-using CasaEngine.Framework.Particles;
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Remote;
@@ -17,81 +15,6 @@ namespace CasaEngine.Editor.Remote;
 internal static class EditorRemoteParticleCommands
 {
     private const string AssetArgument = "{\"type\":\"string\",\"description\":\"Particle asset id (GUID) or project-relative .particle file.\"}";
-
-    private enum ValueKind
-    {
-        Float,
-        Integer,
-        Boolean,
-        Text,
-        Texture,
-        ShapeEnum,
-        BlendEnum,
-        SpaceEnum,
-
-        /// <summary>A preset name or a colour the panel parses against a closed set.</summary>
-        PanelChecked,
-    }
-
-    /// <summary>
-    /// The automation keys and their bounds (ADR-0093 P5, security review S2-2): the ranges of the particle inspector
-    /// fields (<c>ParticleAssetInspectorPanel</c>, CreateFloatField / CreateIntField). Any key not listed is refused.
-    /// </summary>
-    private static readonly Dictionary<string, (ValueKind Kind, double Min, double Max)> Keys = new(StringComparer.Ordinal)
-    {
-        ["name"] = (ValueKind.Text, 0, 128),
-        ["enabled"] = (ValueKind.Boolean, 0, 0),
-        ["looping"] = (ValueKind.Boolean, 0, 0),
-        ["randomframe"] = (ValueKind.Boolean, 0, 0),
-        ["randomstartframe"] = (ValueKind.Boolean, 0, 0),
-        ["flipbookrandomstart"] = (ValueKind.Boolean, 0, 0),
-        ["duration"] = (ValueKind.Float, 0.01, 3600),
-        ["maxparticles"] = (ValueKind.Integer, 1, 100000),
-        ["rate"] = (ValueKind.Float, 0, 100000),
-        ["rateovertime"] = (ValueKind.Float, 0, 100000),
-        ["lifetimemin"] = (ValueKind.Float, 0.001, 3600),
-        ["lifetimemax"] = (ValueKind.Float, 0.001, 3600),
-        ["speedmin"] = (ValueKind.Float, 0, 100000),
-        ["speedmax"] = (ValueKind.Float, 0, 100000),
-        ["sizeminx"] = (ValueKind.Float, 0, 100000),
-        ["sizeminy"] = (ValueKind.Float, 0, 100000),
-        ["sizemaxx"] = (ValueKind.Float, 0, 100000),
-        ["sizemaxy"] = (ValueKind.Float, 0, 100000),
-        ["flipbookcolumns"] = (ValueKind.Integer, 1, 64),
-        ["atlascolumns"] = (ValueKind.Integer, 1, 64),
-        ["flipbookrows"] = (ValueKind.Integer, 1, 64),
-        ["atlasrows"] = (ValueKind.Integer, 1, 64),
-        ["flipbookframes"] = (ValueKind.Integer, 1, 4096),
-        ["flipbookframecount"] = (ValueKind.Integer, 1, 4096),
-        ["framecount"] = (ValueKind.Integer, 1, 4096),
-        ["flipbookfps"] = (ValueKind.Float, 0, 240),
-        ["framespersecond"] = (ValueKind.Float, 0, 240),
-        ["texture"] = (ValueKind.Texture, 0, 0),
-        ["simulationspace"] = (ValueKind.SpaceEnum, 0, 0),
-        ["shape"] = (ValueKind.ShapeEnum, 0, 0),
-        ["blend"] = (ValueKind.BlendEnum, 0, 0),
-        ["flipbookcurve"] = (ValueKind.PanelChecked, 0, 0),
-        ["frameoverlifetime"] = (ValueKind.PanelChecked, 0, 0),
-        ["flipbookcurvepreset"] = (ValueKind.PanelChecked, 0, 0),
-        ["color"] = (ValueKind.PanelChecked, 0, 0),
-        ["startcolor"] = (ValueKind.PanelChecked, 0, 0),
-        ["startgradient"] = (ValueKind.PanelChecked, 0, 0),
-        ["startcolorgradient"] = (ValueKind.PanelChecked, 0, 0),
-        ["startcolorpreset"] = (ValueKind.PanelChecked, 0, 0),
-        ["sizecurve"] = (ValueKind.PanelChecked, 0, 0),
-        ["sizeoverlifetime"] = (ValueKind.PanelChecked, 0, 0),
-        ["sizecurvepreset"] = (ValueKind.PanelChecked, 0, 0),
-        ["alphacurve"] = (ValueKind.PanelChecked, 0, 0),
-        ["alphaoverlifetime"] = (ValueKind.PanelChecked, 0, 0),
-        ["alphacurvepreset"] = (ValueKind.PanelChecked, 0, 0),
-        ["velocitycurve"] = (ValueKind.PanelChecked, 0, 0),
-        ["velocityoverlifetime"] = (ValueKind.PanelChecked, 0, 0),
-        ["velocitycurvepreset"] = (ValueKind.PanelChecked, 0, 0),
-        ["colorlifetime"] = (ValueKind.PanelChecked, 0, 0),
-        ["coloroverlifetime"] = (ValueKind.PanelChecked, 0, 0),
-        ["colorgradient"] = (ValueKind.PanelChecked, 0, 0),
-        ["colorgradientpreset"] = (ValueKind.PanelChecked, 0, 0),
-    };
 
     public static void Register(RemoteCommandRegistry registry, IEditorRemoteHost host)
     {
@@ -115,7 +38,7 @@ internal static class EditorRemoteParticleCommands
 
         registry.Register(new RemoteCommand(
             "particle.get",
-            "Opens a particle asset in its panel and reads its emitters (main values).",
+            "Opens a particle asset in its panel and reads its emitters and their module stacks.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + "},\"required\":[\"asset\"],\"additionalProperties\":false}",
             readOnly: true,
             destructive: false,
@@ -128,27 +51,33 @@ internal static class EditorRemoteParticleCommands
                 {
                     asset_id = asset.Info.Id,
                     name = RemoteWorldModel.Truncate(effect.Name),
+                    seed = effect.Seed,
                     emitters = effect.Emitters.Select((emitter, index) => new
                     {
                         index,
                         name = RemoteWorldModel.Truncate(emitter.Name),
                         enabled = emitter.Enabled,
                         duration = emitter.Duration,
+                        start_delay = emitter.StartDelay,
                         looping = emitter.Looping,
                         max_particles = emitter.MaxParticles,
-                        rate = emitter.FindModule<RateModule>()?.Rate ?? 0.0f,
-                        shape = (emitter.FindModule<ShapeModule>()?.ShapeType ?? ParticleShapeType.Point).ToString(),
-                        blend = emitter.FindModule<DrawModule>().BlendMode.ToString(),
                         simulation_space = emitter.SimulationSpace.ToString(),
-                        texture = emitter.FindModule<DrawModule>().TextureAssetId,
+                        modules = emitter.Modules.Select((module, moduleIndex) => new
+                        {
+                            address = $"emitter{index}.modules[{moduleIndex}]",
+                            type = module.Type.Key,
+                            enabled = module.Enabled,
+                            @fixed = module.Type.IsFixed,
+                            keys = module.Type.Settings.Select(setting => setting.Key).ToList(),
+                            settings = DescribeSettings(module),
+                        }).ToList(),
                     }).ToList(),
-                    keys = Keys.Keys.OrderBy(key => key, StringComparer.Ordinal).ToList(),
                 });
             }));
 
         registry.Register(new RemoteCommand(
             "particle.set_property",
-            "Sets a particle property through the particle panel's undo history (history.undo with context = the particle id). Keys: 'key' (emitter 0), 'emitterN.key' or 'asset.name'; see particle.get for the keys. Values are bounded like the inspector fields.",
+            "Sets a particle value through the particle panel's undo history (history.undo with context = the particle id). Address: 'asset.name', 'asset.seed', 'emitterN.<setting>' (name, enabled, duration, start_delay, looping, max_particles, simulation_space) or 'emitterN.modules[M].<setting>' (a key particle.get lists, or enabled). The value is written as in a .particle file; a curve or a gradient also takes the name of a preset. Bounded like the inspector fields.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"property\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"asset\",\"property\",\"value\"],\"additionalProperties\":false}",
             readOnly: false,
             destructive: false,
@@ -157,13 +86,79 @@ internal static class EditorRemoteParticleCommands
                 RequireEditable(host);
                 RemoteAssetReference asset = OpenParticle(call, host);
                 string property = call.GetString("property", 128);
-                string raw = EditorRemoteMaterialCommands.ToRawValue(call.GetArgument("value"));
-                if (!host.TrySetParticleProperty(asset.Info.Id, property, raw, Validate, out string error))
+                JsonElement value = call.GetArgument("value");
+                // An object, an array or null is the text of the file; the rest reads as for the other set_property commands.
+                string raw = value.ValueKind is JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Null
+                    ? CheckLength(value.GetRawText())
+                    : EditorRemoteMaterialCommands.ToRawValue(value);
+                if (!host.TrySetParticleProperty(asset.Info.Id, property, raw, out string error))
                 {
                     throw new RemoteArgumentException(error);
                 }
 
                 call.Succeed(new { asset_id = asset.Info.Id, property });
+            }));
+
+        registry.Register(new RemoteCommand(
+            "particle.add_module",
+            "Adds a module to an emitter, after the last one of its group, as one history entry. type is the key particle.get shows (gravity, vortex, ground...).",
+            "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"emitter\":{\"type\":\"integer\",\"minimum\":0},\"type\":{\"type\":\"string\"}},\"required\":[\"asset\",\"emitter\",\"type\"],\"additionalProperties\":false}",
+            readOnly: false,
+            destructive: false,
+            call =>
+            {
+                RequireEditable(host);
+                RemoteAssetReference asset = OpenParticle(call, host);
+                int emitter = ReadIndex(call, "emitter");
+                if (!host.TryAddParticleModule(asset.Info.Id, emitter, call.GetString("type", 64), out int module, out string error))
+                {
+                    throw new RemoteArgumentException(error);
+                }
+
+                call.Succeed(new { asset_id = asset.Info.Id, address = $"emitter{emitter}.modules[{module}]" });
+            }));
+
+        registry.Register(new RemoteCommand(
+            "particle.remove_module",
+            "Removes a module of an emitter, as one history entry. The answer warns of what no longer works without it.",
+            "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"emitter\":{\"type\":\"integer\",\"minimum\":0},\"module\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"asset\",\"emitter\",\"module\"],\"additionalProperties\":false}",
+            readOnly: false,
+            destructive: false,
+            call =>
+            {
+                RequireEditable(host);
+                RemoteAssetReference asset = OpenParticle(call, host);
+                if (!host.TryRemoveParticleModule(asset.Info.Id, ReadIndex(call, "emitter"), ReadIndex(call, "module"), out string warning, out string error))
+                {
+                    throw new RemoteArgumentException(error);
+                }
+
+                call.Succeed(new { asset_id = asset.Info.Id, warning });
+            }));
+
+        registry.Register(new RemoteCommand(
+            "particle.move_module",
+            "Moves a module one place up or down within its group, as one history entry. The forces act in the order of the stack.",
+            "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"emitter\":{\"type\":\"integer\",\"minimum\":0},\"module\":{\"type\":\"integer\",\"minimum\":0},\"direction\":{\"type\":\"string\",\"enum\":[\"up\",\"down\"]}},\"required\":[\"asset\",\"emitter\",\"module\",\"direction\"],\"additionalProperties\":false}",
+            readOnly: false,
+            destructive: false,
+            call =>
+            {
+                RequireEditable(host);
+                RemoteAssetReference asset = OpenParticle(call, host);
+                int emitter = ReadIndex(call, "emitter");
+                int delta = call.GetString("direction", 8) switch
+                {
+                    "up" => -1,
+                    "down" => 1,
+                    _ => throw new RemoteArgumentException("'direction' is up or down."),
+                };
+                if (!host.TryMoveParticleModule(asset.Info.Id, emitter, ReadIndex(call, "module"), delta, out int module, out string error))
+                {
+                    throw new RemoteArgumentException(error);
+                }
+
+                call.Succeed(new { asset_id = asset.Info.Id, address = $"emitter{emitter}.modules[{module}]" });
             }));
 
         registry.Register(new RemoteCommand(
@@ -206,67 +201,27 @@ internal static class EditorRemoteParticleCommands
             }));
     }
 
-    /// <summary>The P5 bounds of a normalised automation key and its text value; null when allowed.</summary>
-    public static string Validate(string normalizedKey, string rawValue)
+    // The settings of a module as a file writes them; an optional one without a value is absent.
+    private static JsonElement DescribeSettings(EmitterModule module)
     {
-        if (!Keys.TryGetValue(normalizedKey, out var rule))
-        {
-            return $"'{normalizedKey}' is not a particle property a command may set (see particle.get).";
-        }
-
-        string text = rawValue.Trim();
-        switch (rule.Kind)
-        {
-            case ValueKind.Float:
-                return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) && double.IsFinite(number)
-                    ? CheckRange(normalizedKey, number, rule.Min, rule.Max)
-                    : $"'{normalizedKey}' expects a finite number.";
-            case ValueKind.Integer:
-                return long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long integer)
-                    ? CheckRange(normalizedKey, integer, rule.Min, rule.Max)
-                    : $"'{normalizedKey}' expects an integer.";
-            case ValueKind.Boolean:
-                return bool.TryParse(text, out _) ? null : $"'{normalizedKey}' expects true or false.";
-            case ValueKind.Text:
-                return rawValue.Length <= rule.Max ? null : $"'{normalizedKey}' is limited to {rule.Max} characters.";
-            case ValueKind.Texture:
-                if (!Guid.TryParse(text, out Guid textureId))
-                {
-                    return $"'{normalizedKey}' expects a texture asset id.";
-                }
-
-                AssetInfo texture = textureId == Guid.Empty ? null : AssetCatalog.Get(textureId);
-                return textureId == Guid.Empty || (texture != null && AssetInfo.InferAssetType(texture.FileName) == EditorRemoteMaterialCommands.TextureAssetType)
-                    ? null
-                    : $"{textureId} is not a texture asset of the catalog.";
-            case ValueKind.SpaceEnum:
-                return CheckEnumName<ParticleSimulationSpace>(normalizedKey, text);
-            case ValueKind.ShapeEnum:
-                return CheckEnumName<ParticleShapeType>(normalizedKey, text);
-            case ValueKind.BlendEnum:
-                return CheckEnumName<ParticleBlendMode>(normalizedKey, text);
-            default:
-                return rawValue.Length <= EditorRemoteValidation.MaxPropertyTextLength ? null : $"'{normalizedKey}' value is too long.";
-        }
+        var node = EmitterModuleStackEditing.Write(module);
+        node.Remove("type");
+        node.Remove("enabled");
+        using JsonDocument document = JsonDocument.Parse(node.ToString(Newtonsoft.Json.Formatting.None));
+        return document.RootElement.Clone();
     }
 
-    private static string CheckRange(string key, double value, double min, double max)
-        => value >= min && value <= max
-            ? null
-            : string.Create(CultureInfo.InvariantCulture, $"'{key}' must be within [{min}, {max}].");
+    private static string CheckLength(string text)
+        => text.Length <= EditorRemoteValidation.MaxPropertyTextLength
+            ? text
+            : throw new RemoteArgumentException($"'value' is limited to {EditorRemoteValidation.MaxPropertyTextLength} characters.");
 
-    /// <summary>A defined name only: never a number (Enum.TryParse would accept "7").</summary>
-    private static string CheckEnumName<TEnum>(string key, string text) where TEnum : struct, Enum
+    private static int ReadIndex(RemoteCall call, string name)
     {
-        foreach (string name in Enum.GetNames<TEnum>())
-        {
-            if (string.Equals(name, text, StringComparison.OrdinalIgnoreCase))
-            {
-                return null;
-            }
-        }
-
-        return $"'{key}' expects one of {string.Join(", ", Enum.GetNames<TEnum>())}.";
+        JsonElement value = call.GetArgument(name);
+        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int index) && index >= 0
+            ? index
+            : throw new RemoteArgumentException($"'{name}' is an index, 0 or more.");
     }
 
     private static RemoteAssetReference OpenParticle(RemoteCall call, IEditorRemoteHost host)

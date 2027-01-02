@@ -189,7 +189,7 @@ public static partial class ParticleEffectAssetJsonSerializer
         return module;
     }
 
-    private static object ReadValue(EmitterModuleSetting setting, JToken token, string path)
+    internal static object ReadValue(EmitterModuleSetting setting, JToken token, string path)
     {
         if (setting.Choices is { } choices)
         {

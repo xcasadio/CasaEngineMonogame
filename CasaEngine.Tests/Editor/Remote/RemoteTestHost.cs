@@ -319,7 +319,10 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
 
     public List<(Guid AssetId, string Property, string RawValue)> ParticleSets { get; } = new();
 
-    public Func<string, string, string> LastParticleValidator { get; private set; }
+    public List<string> ParticleModuleCalls { get; } = new();
+
+    /// <summary>Set to make the module commands and particle.set_property refuse.</summary>
+    public string ParticleRefusal { get; set; }
 
     public int CatalogSaves { get; private set; }
 
@@ -336,12 +339,35 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
 
     public CasaEngine.Framework.Particles.Authoring.ParticleEffectAsset GetParticleAsset(Guid assetId) => ParticleAsset;
 
-    public bool TrySetParticleProperty(Guid assetId, string property, string rawValue, Func<string, string, string> validate, out string error)
+    public bool TrySetParticleProperty(Guid assetId, string address, string rawValue, out string error)
     {
-        LastParticleValidator = validate;
-        ParticleSets.Add((assetId, property, rawValue));
-        error = null;
-        return true;
+        ParticleSets.Add((assetId, address, rawValue));
+        error = ParticleRefusal;
+        return error == null;
+    }
+
+    public bool TryAddParticleModule(Guid assetId, int emitterIndex, string typeKey, out int moduleIndex, out string error)
+    {
+        ParticleModuleCalls.Add($"add {emitterIndex} {typeKey}");
+        moduleIndex = 4;
+        error = ParticleRefusal;
+        return error == null;
+    }
+
+    public bool TryRemoveParticleModule(Guid assetId, int emitterIndex, int moduleIndex, out string warning, out string error)
+    {
+        ParticleModuleCalls.Add($"remove {emitterIndex} {moduleIndex}");
+        warning = "something stops";
+        error = ParticleRefusal;
+        return error == null;
+    }
+
+    public bool TryMoveParticleModule(Guid assetId, int emitterIndex, int moduleIndex, int delta, out int newIndex, out string error)
+    {
+        ParticleModuleCalls.Add($"move {emitterIndex} {moduleIndex} {delta}");
+        newIndex = moduleIndex + delta;
+        error = ParticleRefusal;
+        return error == null;
     }
 
     public Exception CatalogSaveFailure { get; set; }

@@ -84,11 +84,12 @@ Relecture : `revue-particle-module-stack-phase1-2027-01-02.md`. Le défaut 4 (l'
   - Validation : tests de chaque action, de son annulation, de l'enregistrement et de la sélection ; un fichier de version 2 et un de version 3 ouverts puis enregistrés par le panneau gardent leurs empreintes, et ouverts seulement gardent leurs octets ; éditeur lancé et capturé sur une copie de projet.
   - Résultat (2027-01-02) : pile montrée et modifiée dans System Overview et l'Inspector, une piste par module `bursts`, avertissement en ligne d'état ; écarts notés dans `design.md`. Tests ciblés : 92 sur les panneaux et 3243 sur les particules, effets et inspecteurs avant les dernières retouches d'aspect. Éditeur lancé sur une copie de `SampleProject` et piloté par rejeu d'entrées. Les préréglages n'ont pas changé.
   - Commit : `feat(editor): edit the module stack of a particle emitter`
-- [ ] ⏳ 2.2 Mettre les commandes à distance sur la pile et retirer les clés courtes, options de démarrage comprises.
+- [x] ✅ 2.2 Mettre les commandes à distance sur la pile et retirer les clés courtes, options de démarrage comprises.
   - Dépend de : 2.1.
   - Fichiers : `EditorRemoteParticleCommands.cs`, `GameEditor.cs`, `Tools/automation-smokes.sh`.
   - Validation : tests des commandes, bornes, annulation, adresse inconnue.
   - Commit : `feat(remote): address the modules of a particle emitter`
+  - Résultat (2027-01-02) : `particle.get` rend la pile ; `add_module`, `remove_module`, `move_module` ; adresses `asset.*`, `emitterN.*`, `emitterN.modules[M].*`. Toute adresse exige son préfixe : la forme sans `emitterN.` disparaît avec les clés courtes. Une courbe ou un dégradé prend aussi un nom de préréglage. 4222 tests ciblés, puis les classes corrigées ; commandes jouées sur l'éditeur.
 
 ## 3. Démo, documents, essai
 

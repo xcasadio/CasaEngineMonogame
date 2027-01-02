@@ -1,6 +1,8 @@
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Serialization;
+using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.EditorServices.Particles;
 
@@ -10,6 +12,13 @@ namespace CasaEngine.EditorServices.Particles;
 /// </summary>
 internal static class EmitterModuleStackEditing
 {
+    /// <summary>The value of a setting, read and refused as the file reader does; <paramref name="path"/> names it in the refusal.</summary>
+    internal static object ReadValue(EmitterModuleSetting setting, JToken token, string path)
+        => ParticleEffectAssetJsonSerializer.ReadValue(setting, token, path);
+
+    /// <summary>A module as a file writes it.</summary>
+    internal static JObject Write(EmitterModule module) => ParticleEffectAssetJsonWriter.SaveModule(module);
+
     /// <summary>Why a module of <paramref name="type"/> cannot be added to <paramref name="emitter"/>, or null.</summary>
     internal static string GetUnavailableReason(ParticleEmitterDefinition emitter, EmitterModuleType type)
     {

@@ -62,7 +62,7 @@ public sealed class ParticleTransportTests : IDisposable
         Load(looping: false);
         _panel.TimelineDataChanged += () => throw new InvalidOperationException("the timeline broke");
 
-        bool applied = _panel.TryApplyPropertyValue("lifetimemin", "0.25", (_, _) => null, out string error);
+        bool applied = _panel.TryApplyPropertyValue("emitter0.duration", "0.25", out string error);
 
         Assert.False(applied);
         Assert.Contains("the timeline broke", error);

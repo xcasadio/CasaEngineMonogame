@@ -134,7 +134,7 @@ Each [force](../engine/particle-system-features.md#forces) is a module of its ow
 
 The **Ribbon** module gives each particle a [ribbon](../engine/particle-system-features.md#ribbons). **Smoothing** draws a curve through the points and shows **Max Segment Length** and **Max Subdivisions**. **Total Points** is the number of ribbons times **Max Points**, and times **Max Subdivisions** with smoothing, in error above 65,536: lower one of them or **Max Particles**. A new ribbon on an emitter with many particles starts with fewer points, to stay under that limit. When a ribbon loses points before their lifetime, the preview figures say "Trails are shortened by their Max Points".
 
-**Remote keys.** `particle.set_property` accepts only the keys `particle.get` lists, and that list has no key for most of the module settings (the simulation space has one, `simulationspace`, also spelt `simulation_space`; D16, see [the review](../audits/retrodoc-review-particles.md)).
+**Remote control.** `particle.set_property` names the same values by an address (`emitterN.modules[M].<key>`), and `particle.add_module`, `particle.remove_module` and `particle.move_module` change the stack; see [editor-remote-control.md](editor-remote-control.md).
 
 ## Workflow
 
@@ -148,7 +148,7 @@ The **Ribbon** module gives each particle a [ribbon](../engine/particle-system-f
 8. Save with `File > Save`, `Ctrl+S` or the **Save** button.
 9. Drag the `.particle` from the Content Browser onto an entity.
 
-Replay, made before the merge of `main` and not repeated. Steps 1, 2 and 4 to 9 were not driven: no click on a button was made, because the automation has no click command. What was replayed, through remote commands on a temporary copy of `Projects/SpriteCutsceneSample`: `particle.create` with the preset `fire`; `asset.open`; `particle.get`; `particle.set_property` on `rate`; `history.undo` and `history.redo` in the context of the asset; `particle.drop` on an entity and its undo. The Save, the file menu and the Content Browser menu were not driven (`manual check missing`).
+Replay, made before the merge of `main` and not repeated. Steps 1, 2 and 4 to 9 were not driven: no click on a button was made, because the automation has no click command. What was replayed, through remote commands (with the short keys of that time) on a temporary copy of `Projects/SpriteCutsceneSample`: `particle.create` with the preset `fire`; `asset.open`; `particle.get`; `particle.set_property` on `rate`; `history.undo` and `history.redo` in the context of the asset; `particle.drop` on an entity and its undo. The Save, the file menu and the Content Browser menu were not driven (`manual check missing`).
 
 ## Shortcuts
 

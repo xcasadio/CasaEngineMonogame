@@ -482,24 +482,8 @@ public partial class ParticleAssetInspectorPanel
                 group.Property(id, CreateAxis(history, () => ribbon.WidthAxis, value => ribbon.WidthAxis = value, DefaultTrail.WidthAxis), label, tooltip);
                 return true;
             case DrawModule draw when id == "render_mode":
-                group.Property(id, CreateProperty(history, () => draw.RenderMode, value =>
-                {
-                    draw.RenderMode = value;
-                    if (value != ParticleRenderMode.Mesh)
-                    {
-                        draw.ModelAssetId = Guid.Empty;
-                        emitter.ClearMeshRotation();
-                    }
-                    else
-                    {
-                        draw.BillboardPivot = Vector2.Zero;
-                    }
-
-                    if (value != ParticleRenderMode.StretchedBillboard)
-                    {
-                        draw.ClearStretch();
-                    }
-                }, DrawDefaults.RenderMode, refreshInspector: true), label, tooltip);
+                group.Property(id, CreateProperty(history, () => draw.RenderMode, value => SetRenderMode(emitter, draw, value),
+                    DrawDefaults.RenderMode, refreshInspector: true), label, tooltip);
                 return true;
             case DrawModule draw when id == "model_asset_id":
                 group.Property(id, CreateProperty(history, () => draw.ModelAssetId, value => draw.ModelAssetId = value, Guid.Empty)
@@ -538,29 +522,15 @@ public partial class ParticleAssetInspectorPanel
                         }
 
                         animationError = null;
-                        ApplyChange(() =>
-                        {
-                            flipbook.Animation = value;
-                            if (value == ParticleFlipbookAnimation.WholeSheet)
-                            {
-                                flipbook.RowMode = ParticleFlipbookRowMode.Fixed;
-                                flipbook.Row = 0;
-                            }
-                        }, history, refreshInspector: true);
+                        ApplyChange(() => SetFlipbookAnimation(flipbook, value), history, refreshInspector: true);
                         return true;
                     })
                     .WithDefaultValue(FlipbookDefaults.Animation)
                     .WithErrorMessage(() => animationError), label, tooltip);
                 return true;
             case FlipbookModule flipbook when id == "row_mode":
-                group.Property(id, CreateProperty(history, () => flipbook.RowMode, value =>
-                    {
-                        flipbook.RowMode = value;
-                        if (value == ParticleFlipbookRowMode.Random)
-                        {
-                            flipbook.Row = 0;
-                        }
-                    }, FlipbookDefaults.RowMode, refreshInspector: true)
+                group.Property(id, CreateProperty(history, () => flipbook.RowMode, value => SetFlipbookRowMode(flipbook, value),
+                        FlipbookDefaults.RowMode, refreshInspector: true)
                     .WithIsEnabled(() => flipbook.Animation == ParticleFlipbookAnimation.SingleRow), label, tooltip);
                 return true;
             case FlipbookModule flipbook when id == "row":
@@ -586,6 +556,45 @@ public partial class ParticleAssetInspectorPanel
                 return true;
             default:
                 return false;
+        }
+    }
+
+    // What a mode does not read is cleared with it, in the same edit.
+    private static void SetRenderMode(ParticleEmitterDefinition emitter, DrawModule draw, ParticleRenderMode mode)
+    {
+        draw.RenderMode = mode;
+        if (mode != ParticleRenderMode.Mesh)
+        {
+            draw.ModelAssetId = Guid.Empty;
+            emitter.ClearMeshRotation();
+        }
+        else
+        {
+            draw.BillboardPivot = Vector2.Zero;
+        }
+
+        if (mode != ParticleRenderMode.StretchedBillboard)
+        {
+            draw.ClearStretch();
+        }
+    }
+
+    private static void SetFlipbookAnimation(FlipbookModule flipbook, ParticleFlipbookAnimation animation)
+    {
+        flipbook.Animation = animation;
+        if (animation == ParticleFlipbookAnimation.WholeSheet)
+        {
+            flipbook.RowMode = ParticleFlipbookRowMode.Fixed;
+            flipbook.Row = 0;
+        }
+    }
+
+    private static void SetFlipbookRowMode(FlipbookModule flipbook, ParticleFlipbookRowMode mode)
+    {
+        flipbook.RowMode = mode;
+        if (mode == ParticleFlipbookRowMode.Random)
+        {
+            flipbook.Row = 0;
         }
     }
 

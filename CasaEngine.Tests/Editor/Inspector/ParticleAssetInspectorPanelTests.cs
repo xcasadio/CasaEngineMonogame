@@ -203,9 +203,9 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var rig = Open();
         using var panel = rig.Panel;
 
-        Assert.True(panel.TryApplyPropertyValue("emitter0.simulation_space", "World", EditorRemoteParticleCommands.Validate, out var error), error);
+        Assert.True(panel.TryApplyPropertyValue("emitter0.simulation_space", "World", out var error), error);
         Assert.Equal(ParticleSimulationSpace.World, panel.LoadedAsset.Emitters[0].SimulationSpace);
-        Assert.False(panel.TryApplyPropertyValue("emitter0.simulationspace", "1", EditorRemoteParticleCommands.Validate, out _));
+        Assert.False(panel.TryApplyPropertyValue("emitter0.simulationspace", "1", out _));
 
         EditorHistoryService.Current.SetActiveContext(Context);
         Assert.True(EditorHistoryService.Current.Undo());
@@ -223,7 +223,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.NotEqual(Guid.Empty, previousKey);
         Assert.True(panel.Selection.Select(previousKey));
 
-        Assert.True(panel.TryApplyPropertyValue("emitter0.colorgradientpreset", "fire", (_, _) => null!, out var error), error);
+        Assert.True(panel.TryApplyPropertyValue(ModuleAddress(rig, EmitterModuleType.ColorOverLife, "gradient"), "fire", out var error), error);
         Assert.NotEqual(previousKey, panel.Selection.GetId(firstColor));
         Assert.Equal(panel.Selection.GetId(gradient), panel.Selection.SelectedId);
 
@@ -254,21 +254,21 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Theory]
-    [InlineData("startgradient", "fire")]
-    [InlineData("startgradient", "smoke")]
-    [InlineData("startgradient", "magic")]
-    [InlineData("startgradient", "magicblue")]
-    [InlineData("startcolorgradient", "Fire")]
-    [InlineData("startcolorpreset", "Magic Blue")]
-    public void SetProperty_Refuses_A_Start_Gradient_That_Is_Transparent_At_Birth(string key, string value)
+    [InlineData("fire")]
+    [InlineData("smoke")]
+    [InlineData("magic")]
+    [InlineData("magicblue")]
+    [InlineData("Fire")]
+    [InlineData("Magic Blue")]
+    public void SetProperty_Refuses_A_Start_Gradient_That_Is_Transparent_At_Birth(string value)
     {
         var rig = Open();
         using var panel = rig.Panel;
         ColorGradient before = rig.Emitter(0).FindModule<ParticleModule>().StartColor;
 
-        Assert.False(panel.TryApplyPropertyValue("emitter0." + key, value, EditorRemoteParticleCommands.Validate, out string error));
+        Assert.False(panel.TryApplyPropertyValue(ModuleAddress(rig, EmitterModuleType.Particle, "start_color"), value, out string error));
 
-        Assert.Contains("colorlifetime", error);
+        Assert.Contains("color_over_life", error);
         Assert.Contains(value, error);
         Assert.Same(before, rig.Emitter(0).FindModule<ParticleModule>().StartColor);
         Assert.False(panel.IsDirty);
@@ -276,18 +276,22 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Theory]
-    [InlineData("startgradient", "spark")]
-    [InlineData("startgradient", "ember")]
-    [InlineData("startgradient", "white")]
-    [InlineData("color", "255,0,0")]
-    [InlineData("colorlifetime", "fire")]
-    public void SetProperty_Keeps_The_Other_Gradient_Values(string key, string value)
+    [InlineData("particle", "start_color", "spark")]
+    [InlineData("particle", "start_color", "ember")]
+    [InlineData("particle", "start_color", "white")]
+    [InlineData("particle", "color", "255,0,0")]
+    [InlineData("color_over_life", "gradient", "fire")]
+    public void SetProperty_Keeps_The_Other_Gradient_Values(string type, string key, string value)
     {
-        var rig = Open();
+        var rig = Open(modules: [EmitterModuleType.ColorOverLife]);
         using var panel = rig.Panel;
+        EmitterModuleType module = EmitterModuleType.All.Single(candidate => candidate.Key == type);
 
-        Assert.True(panel.TryApplyPropertyValue("emitter0." + key, value, EditorRemoteParticleCommands.Validate, out string error), error);
+        Assert.True(panel.TryApplyPropertyValue(ModuleAddress(rig, module, key), value, out string error), error);
     }
+
+    private static string ModuleAddress(Rig rig, EmitterModuleType type, string key)
+        => $"emitter0.modules[{rig.Emitter(0).Modules.FindIndex(module => module.Type == type)}].{key}";
 
     /// <summary>
     /// The Inspector shows the effect, one emitter or one module. This selects the view of an address and gives the id of its row:
@@ -1292,10 +1296,10 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         var problems = Assert.IsType<MGTextBlock>(CustomRow(rig, "problems/state"));
         Assert.Equal("Preview not checked", problems.Text);
 
-        Assert.True(panel.TryApplyPropertyValue("emitter0.blend", "Multiply", (_, _) => null!, out string error), error);
+        Assert.True(panel.TryApplyPropertyValue(ModuleAddress(rig, EmitterModuleType.Draw, "blend_mode"), "Multiply", out string error), error);
         Assert.Same(problems, CustomRow(rig, "problems/state"));
         Assert.Contains("Alpha, Additive or Subtractive", problems.Text);
-        Assert.True(panel.TryApplyPropertyValue("emitter0.blend", "Additive", (_, _) => null!, out error), error);
+        Assert.True(panel.TryApplyPropertyValue(ModuleAddress(rig, EmitterModuleType.Draw, "blend_mode"), "Additive", out error), error);
         Assert.Equal("Preview not checked", problems.Text);
     }
 

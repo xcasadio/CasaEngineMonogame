@@ -1,3 +1,5 @@
+using CasaEngine.EditorServices.Effects;
+using CasaEngine.EditorServices.Particles;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices.History;
@@ -53,6 +55,128 @@ public sealed class ParticleStackEditingTests : IDisposable
         public string[] Keys => Emitter.Modules.Select(module => module.Type.Key + (module.Enabled ? "" : " off")).ToArray();
 
         public int IndexOf(EmitterModuleType type) => Emitter.Modules.FindIndex(module => module.Type == type);
+    }
+
+    [Fact]
+    public void A_Command_Sets_Each_Kind_Of_Value_As_One_Entry()
+    {
+        var rig = Open(new RateModule(), new BurstsModule(), new GravityModule(), new SizeOverLifeModule());
+        using var panel = rig.Panel;
+
+        Set(rig, "emitter0.max_particles", "500");
+        Set(rig, Address(rig, EmitterModuleType.Rate, "rate"), "25");
+        Set(rig, Address(rig, EmitterModuleType.Particle, "lifetime"), "{\"min\":1,\"max\":2}");
+        Set(rig, Address(rig, EmitterModuleType.Gravity, "acceleration"), "{\"x\":0,\"y\":-3,\"z\":0}");
+        Set(rig, Address(rig, EmitterModuleType.Bursts, "bursts"), "[{\"time\":0.5,\"count_min\":2,\"count_max\":3}]");
+        Set(rig, Address(rig, EmitterModuleType.SizeOverLife, "curve"), "FadeOut");
+        Set(rig, Address(rig, EmitterModuleType.Gravity, "enabled"), "false");
+
+        Assert.Equal(500, rig.Emitter.MaxParticles);
+        Assert.Equal(25f, rig.Emitter.FindModule<RateModule>().Rate);
+        Assert.Equal(new FloatRange(1f, 2f), rig.Emitter.FindModule<ParticleModule>().Lifetime);
+        Assert.Equal(new Vector3(0f, -3f, 0f), rig.Emitter.FindModule<GravityModule>().Acceleration);
+        Assert.Equal(3, Assert.Single(rig.Emitter.FindModule<BurstsModule>().Bursts).CountMax);
+        Assert.Equal(2, rig.Emitter.FindModule<SizeOverLifeModule>().Curve.Keys.Count);
+        Assert.False(rig.Emitter.FindModule<GravityModule>().Enabled);
+
+        Stack().Undo();
+        Assert.True(rig.Emitter.FindModule<GravityModule>().Enabled);
+    }
+
+    /// <summary>Every setting of every module type has an address that takes the value the file writes for it.</summary>
+    [Fact]
+    public void A_Command_Takes_Every_Setting_As_The_File_Writes_It()
+    {
+        foreach (EmitterModuleType type in EmitterModuleType.All)
+        {
+            EditorHistoryService.Current.Remove(Context);
+            var emitter = new ParticleEmitterDefinition { Name = "Flame", SimulationSpace = ParticleSimulationSpace.World };
+            if (!type.IsFixed)
+            {
+                emitter.Modules.Add(type.Create());
+            }
+
+            var rig = Open(new ParticleEffectAsset { Name = "Fire", Emitters = { emitter } });
+            using var panel = rig.Panel;
+            JObject written = EmitterModuleStackEditing.Write(rig.Emitter.Modules[rig.IndexOf(type)]);
+            foreach (EmitterModuleSetting setting in type.Settings)
+            {
+                // Read in Single Row only.
+                if (written[setting.Key] is not { } value || setting.Key == "row_mode")
+                {
+                    continue;
+                }
+
+                string text = value.Type == JTokenType.String ? value.Value<string>() : value.ToString(Newtonsoft.Json.Formatting.None);
+                Assert.True(panel.TryApplyPropertyValue(Address(rig, type, setting.Key), text, out string error), $"{type.Key}.{setting.Key}: {error}");
+            }
+
+            Assert.False(panel.IsDirty, type.Key);
+        }
+    }
+
+    [Theory]
+    [InlineData("emitter0.max_particles", "0")]
+    [InlineData("emitter0.max_particles", "2147483647")]
+    [InlineData("emitter0.duration", "NaN")]
+    [InlineData("emitter0.looping", "maybe")]
+    [InlineData("emitter0.rate", "1")]
+    [InlineData("emitter1.name", "x")]
+    [InlineData("rate", "1")]
+    [InlineData("asset.rate", "1")]
+    [InlineData("emitter0.modules[12].rate", "1")]
+    [InlineData("emitter0.modules[3].rate", "100001")]
+    [InlineData("emitter0.modules[3].rate", "-1")]
+    [InlineData("emitter0.modules[3].rate", "many")]
+    [InlineData("emitter0.modules[3].speed", "1")]
+    [InlineData("emitter0.modules[0].enabled", "false")]
+    [InlineData("emitter0.modules[0].lifetime", "{\"min\":2,\"max\":1}")]
+    [InlineData("emitter0.modules[0].lifetime", "{\"min\":1,\"max\":2,\"mid\":1}")]
+    [InlineData("emitter0.modules[2].blend_mode", "7")]
+    [InlineData("emitter0.modules[2].texture_asset_id", "9f2b6a1e-0000-4000-8000-000000000001")]
+    [InlineData("emitter0.modules[2].billboard_pivot", "{\"x\":1}")]
+    public void A_Command_That_Cannot_Apply_Names_The_Address_And_Changes_Nothing(string address, string value)
+    {
+        // particle, move, draw, then the rate module at 3.
+        var rig = Open(new RateModule());
+        using var panel = rig.Panel;
+        string before = ParticleAssetEditing.Capture(panel.LoadedAsset);
+
+        Assert.False(panel.TryApplyPropertyValue(address, value, out string error));
+
+        Assert.Contains(address, error);
+        Assert.Equal(before, ParticleAssetEditing.Capture(panel.LoadedAsset));
+        Assert.False(panel.IsDirty);
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out _));
+    }
+
+    [Fact]
+    public void Module_Commands_Are_One_Entry_Each_And_Warn_Or_Refuse()
+    {
+        var rig = Open(new RateModule(), new GravityModule());
+        using var panel = rig.Panel;
+
+        AssertOneEntry(rig, () => Assert.True(panel.TryAddModuleByKey(0, "vortex", out int added, out string error) && added == 5, error));
+        AssertOneEntry(rig, () => Assert.True(panel.TryMoveModuleBy(0, 5, -1, out int moved, out string error) && moved == 4, error));
+        AssertOneEntry(rig, () => Assert.True(panel.TryRemoveModuleAt(0, 5, out _, out string error), error));
+
+        Assert.False(panel.TryAddModuleByKey(0, "move", out _, out string refused));
+        Assert.Contains("already in the emitter", refused);
+        Assert.False(panel.TryAddModuleByKey(0, "fog", out _, out refused));
+        Assert.Contains("gravity", refused);
+        Assert.False(panel.TryRemoveModuleAt(0, 0, out _, out refused));
+        Assert.Contains("part of every emitter", refused);
+        Assert.False(panel.TryMoveModuleBy(0, 4, -1, out _, out refused));
+        Assert.Contains("group", refused);
+        Assert.False(panel.TryRemoveModuleAt(0, 12, out _, out refused));
+        Assert.Contains("emitter0.modules[12]", refused);
+    }
+
+    private static string Address(Rig rig, EmitterModuleType type, string key) => $"emitter0.modules[{rig.IndexOf(type)}].{key}";
+
+    private static void Set(Rig rig, string address, string value)
+    {
+        Assert.True(rig.Panel.TryApplyPropertyValue(address, value, out string error), $"{address}: {error}");
     }
 
     private Rig Open(params EmitterModule[] modules)
