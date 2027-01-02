@@ -101,7 +101,11 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 
 ## 7. Fin
 
-- [ ] ⏳ 7.1 Essai joué par l'agent, avec captures : éditeur sur une copie du projet d'exemple, menu des démos, exemples MGUI ; journaux sans erreur.
+- [x] ✅ 7.1 Essai joué par l'agent, avec captures : éditeur sur une copie du projet d'exemple, menu des démos, exemples MGUI ; journaux sans erreur.
+  Fait (2027-01-02), sur `refactor/remove-duplicated-code-end` : éditeur sur une copie de `SampleProject` piloté par `input.replay` : particule déposée sur la hiérarchie et sur la vue (ajout puis remplacement), modèle déposé, suppression depuis la hiérarchie et suppression de deux entités depuis la vue, chaque geste annulé en une entrée ; timeline de particules (règle et noms de pistes dessinés) ; journal de l'éditeur sans erreur ni exception, préférences de l'auteur non modifiées. Menu des démos, `UIOverlayDemo`, `WorldSpaceUIDemo` (panneau blanc, identique avant le chantier) et exemples MGUI : ouverts et dessinés, journaux sans erreur.
+  Observé, non lié au chantier : quand l'éditeur est lancé avec une option d'automatisation, la sélection de la hiérarchie n'atteint pas la vue et inversement (`OnViewportSelectedEntityChanged` sort tôt).
+
+**Lignes retirées par tout le chantier** (lignes de code nettes des commits du chantier, documents et artefacts OpenSpec exclus) : **6172**. Code produit du moteur et de l'éditeur : 4485 (+1361, -5846). Tests du moteur : 1841 (+2190, -4031). Code de MGUI : 364 (+528, -892). Tests de MGUI : 518 ajoutées (+548, -30).
 - [ ] ⏳ 7.2 Relecture indépendante, suites complètes par groupes sous le chien de garde, `openspec validate --all`, `check_docs.py --strict`, lignes réellement gagnées notées ici.
   Commit : `docs(openspec): record the validation of the duplicate removal`.
   **Tâches 1.1 à 4.2, lot jour 5 :** Suite complète du lot jour 5 (`integration/day-lot-5`, `c5f60d1e6`, MGUI `04be13f5`) le 2027-01-01, par groupes sous le chien de garde : MGUI 5973 tests réussis (24 groupes), moteur 25447 (43 groupes), aucun échec ni test ignoré ; les deux solutions 0 erreur, `openspec validate --all` 126/126, `check_docs.py --strict` 0. La tâche reste ouverte : les groupes 4 (fin), 5 et 6 restent à faire.
