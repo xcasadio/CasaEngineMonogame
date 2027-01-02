@@ -154,6 +154,7 @@ Tailles : S petite, M moyenne, L grande.
     | 60 | 238 576 → 0 | 3,9 ms (3,4 à 4,9) | 4 ms |
 
   - Le temps n'a pas changé : en alternant les deux binaires, avant et après se recouvrent. Les seuils tiennent en médiane, avec très peu de marge, et un relevé sous charge est monté à 7 ms. Rendu identique au pixel près à 30 et à 60 nœuds (0 pixel différent).
+  - Le 2027-01-02, le coordinateur confirme le seuil comme tenu à la médiane et demande de poursuivre : la marge faible (30 nœuds : 1,9 ms pour 2 ms ; 60 nœuds : 3,9 ms pour 4 ms) et les relevés hauts (2,8 ms, 4,9 ms, 7 ms sous charge) restent à surveiller.
   - Tests : MGUI 6008 réussis (trois passages), éditeur, Content Browser et UI de CasaEngine 5974 réussis, les deux solutions construites.
 
 - [ ] ⏳ 3.1 (M) Ajouter à MGUI les quatre points de D11, et les correctifs trouvés en 0.3. Commit dans le sous-module, puis mise à jour de la référence.
