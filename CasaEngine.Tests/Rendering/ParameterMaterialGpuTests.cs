@@ -297,6 +297,49 @@ public sealed class ParameterMaterialGpuTests : IDisposable
         });
     }
 
+    private const string ArraysEffect = """
+        float4x4 WorldViewProj;
+        float4x4 A_matrices[2]; float4 A_vectors[2]; float A_floats[2]; float2 A_pairs[2];
+
+        float4 VS(float4 position : POSITION0) : SV_POSITION { return mul(position, WorldViewProj); }
+        float4 PS() : COLOR0
+        {
+            return mul(A_vectors[0], A_matrices[1]) + A_vectors[1] + A_floats[0] + A_floats[1] + A_pairs[0].x + A_pairs[1].y
+                + mul(A_vectors[0], A_matrices[0]);
+        }
+
+        technique Opaque { pass P0 { VertexShader = compile vs_3_0 VS(); PixelShader = compile ps_3_0 PS(); } }
+        """;
+
+    [GpuFact]
+    public void AnArrayOfAnotherTypeOrTooShort_IsNotWritten_AndOneThatFitsIs()
+    {
+        byte[] code = Compile(ArraysEffect);
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var effect = new Effect(GpuDeviceHost.Instance.GraphicsDevice, code);
+            var shader = new ShaderWrapper(effect);
+            var matrices = new[] { Matrix.CreateScale(2f), Matrix.CreateScale(3f) };
+            var vectors = new[] { new Vector4(1, 2, 3, 4), new Vector4(5, 6, 7, 8) };
+
+            shader.SetParameter("A_matrices", matrices);
+            shader.SetParameter("A_vectors", vectors);
+            Assert.Equal(vectors, effect.Parameters["A_vectors"].GetValueVector4Array());
+
+            shader.SetParameter("A_matrices", new Matrix[3]);
+            shader.SetParameter("A_vectors", new Vector4[3]);
+            foreach (var name in new[] { "A_floats", "A_pairs", "A_vectors" })
+            {
+                shader.SetParameter(name, matrices);
+            }
+
+            foreach (var name in new[] { "A_floats", "A_pairs", "A_matrices" })
+            {
+                shader.SetParameter(name, vectors);
+            }
+        });
+    }
+
     [GpuFact]
     public void AValueOfAnObjectOfAnotherTypeOrOutsideTheBounds_IsIgnoredAndWarnedOnce()
     {

@@ -26,5 +26,19 @@ internal static class EffectParameterShape
         => parameter.ParameterClass == EffectParameterClass.Object && parameter.ParameterType != EffectParameterType.String
            && parameter.Elements.Count == 0;
 
-    public static bool TakesArray(EffectParameter parameter) => parameter.Elements.Count > 0;
+    /// <summary>
+    /// At least <paramref name="length"/> elements of floats of the class <paramref name="elementClass"/>, with at least
+    /// <paramref name="columns"/> columns each.
+    /// </summary>
+    public static bool TakesArray(EffectParameter parameter, EffectParameterClass elementClass, int columns, int length)
+    {
+        if (parameter.Elements.Count == 0 || parameter.Elements.Count < length)
+        {
+            return false;
+        }
+
+        var element = parameter.Elements[0];
+        return element.ParameterClass == elementClass && element.ParameterType == EffectParameterType.Single
+               && element.ColumnCount >= columns;
+    }
 }

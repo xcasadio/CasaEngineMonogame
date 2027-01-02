@@ -104,6 +104,18 @@ public class ShaderWrapper
         return null;
     }
 
+    private EffectParameter TakingArray(string name, EffectParameterClass elementClass, int columns, int length)
+    {
+        var parameter = GetParameter(name);
+        if (parameter is null || EffectParameterShape.TakesArray(parameter, elementClass, columns, length))
+        {
+            return parameter;
+        }
+
+        Refuse(name);
+        return null;
+    }
+
     private void Refuse(string name)
     {
         _refused ??= new HashSet<string>();
@@ -119,10 +131,12 @@ public class ShaderWrapper
     public void SetParameter(string name, Vector2 value) => TakingVector(name, 2)?.SetValue(value);
     public void SetParameter(string name, Vector3 value) => TakingVector(name, 3)?.SetValue(value);
     public void SetParameter(string name, Vector4 value) => TakingVector(name, 4)?.SetValue(value);
-    public void SetParameter(string name, Vector4[] value) => Taking(name, EffectParameterShape.TakesArray)?.SetValue(value);
+    public void SetParameter(string name, Vector4[] value)
+        => TakingArray(name, EffectParameterClass.Vector, 4, value?.Length ?? 0)?.SetValue(value);
     public void SetParameter(string name, Color value) => TakingVector(name, 4)?.SetValue(value.ToVector4());
     public void SetParameter(string name, Matrix value) => Taking(name, EffectParameterShape.TakesMatrix)?.SetValue(value);
-    public void SetParameter(string name, Matrix[] value) => Taking(name, EffectParameterShape.TakesArray)?.SetValue(value);
+    public void SetParameter(string name, Matrix[] value)
+        => TakingArray(name, EffectParameterClass.Matrix, 3, value?.Length ?? 0)?.SetValue(value);
     public void SetParameter(string name, Texture2D value) => Taking(name, EffectParameterShape.TakesTexture)?.SetValue(value);
     public void SetParameter(string name, TextureCube value) => Taking(name, EffectParameterShape.TakesTexture)?.SetValue(value);
     public void SetParameter(string name, bool value) => Taking(name, EffectParameterShape.TakesBoolean)?.SetValue(value);
