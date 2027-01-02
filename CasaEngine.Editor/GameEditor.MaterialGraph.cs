@@ -48,10 +48,12 @@ public partial class GameEditor
     {
         EnsureDockHostInitialized();
 
-        var panelId = EditorPanelIds.MaterialGraphDocumentPrefix + CreateAssetPreviewDocumentKey(fullPath);
+        var panelId = FindMaterialGraphPanelId(_materialGraphPanels, fullPath);
+        var panel = panelId != null ? _materialGraphPanels[panelId] : null;
         bool created = false;
-        if (!_materialGraphPanels.TryGetValue(panelId, out var panel))
+        if (panel == null)
         {
+            panelId = NewMaterialGraphPanelId(fullPath);
             panel = new MaterialGraphPanel(_mainWindow, _editorHistory, MaterialGraphContext(panelId),
                 createPreview: () => new MaterialGraphPreview(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource));
             if (!panel.TryLoad(fullPath, out string loadError))
@@ -93,6 +95,35 @@ public partial class GameEditor
 
         ActivateDockPanel(panelId);
         return true;
+    }
+
+    // By the file a document has now: a renamed graph is still the same document, under the id of its first path.
+    internal static string FindMaterialGraphPanelId(IReadOnlyDictionary<string, MaterialGraphPanel> panels, string fullPath)
+    {
+        string wanted = Path.GetFullPath(fullPath);
+        foreach (var pair in panels)
+        {
+            pair.Value.TryFollowFile(out _);
+            if (string.Equals(Path.GetFullPath(pair.Value.FullPath), wanted, StringComparison.OrdinalIgnoreCase))
+            {
+                return pair.Key;
+            }
+        }
+
+        return null;
+    }
+
+    // A renamed document keeps its id, so a new graph under its first name needs another one.
+    private string NewMaterialGraphPanelId(string fullPath)
+    {
+        string first = EditorPanelIds.MaterialGraphDocumentPrefix + CreateAssetPreviewDocumentKey(fullPath);
+        string panelId = first;
+        for (int suffix = 2; _materialGraphPanels.ContainsKey(panelId); suffix++)
+        {
+            panelId = $"{first}#{suffix}";
+        }
+
+        return panelId;
     }
 
     private MGElement GetOrCreateMaterialGraphInspectorContent()
@@ -209,7 +240,7 @@ public partial class GameEditor
 
     private MaterialGraphPanel OpenMaterialGraphDocument(string fullPath)
         => TryOpenMaterialGraphAsset(fullPath)
-            ? _materialGraphPanels[EditorPanelIds.MaterialGraphDocumentPrefix + CreateAssetPreviewDocumentKey(fullPath)]
+            ? _materialGraphPanels[FindMaterialGraphPanelId(_materialGraphPanels, fullPath)]
             : null;
 
     private bool SaveMaterialGraphQuietly(MaterialGraphPanel panel, out string error)
@@ -242,9 +273,9 @@ public partial class GameEditor
 
     private bool TryGetMaterialGraphContext(string fullPath, out EditorHistoryContext context)
     {
-        string panelId = EditorPanelIds.MaterialGraphDocumentPrefix + CreateAssetPreviewDocumentKey(fullPath);
-        context = MaterialGraphContext(panelId);
-        return _materialGraphPanels.ContainsKey(panelId);
+        string panelId = FindMaterialGraphPanelId(_materialGraphPanels, fullPath);
+        context = panelId != null ? MaterialGraphContext(panelId) : default;
+        return panelId != null;
     }
 
     private EditorSavableDocument CreateMaterialGraphSavableDocument(string panelId, MaterialGraphPanel panel)

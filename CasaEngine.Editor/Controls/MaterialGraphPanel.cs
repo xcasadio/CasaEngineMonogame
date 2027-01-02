@@ -37,6 +37,7 @@ internal sealed partial class MaterialGraphPanel : IDisposable
     // The content last read or written: anything else on disk is another program's change.
     private string _fileVersion;
     private string _projectPath;
+    private Guid _catalogId;
     // The ids a graph had before it asked for files of its own.
     private (Guid Shader, Guid Definition)? _previousIds;
     private Guid _shaderAssetId;
@@ -75,6 +76,34 @@ internal sealed partial class MaterialGraphPanel : IDisposable
     public string RelativePath { get; private set; }
 
     public string ReadOnlyReason => _readOnlyReason;
+
+    /// <summary>
+    /// Puts <see cref="FullPath"/> and <see cref="RelativePath"/> where the asset is now: the content browser can rename or
+    /// move it while it is open. False, with a message, when it cannot be told (see <see cref="OpenAssetFile"/>).
+    /// </summary>
+    public bool TryFollowFile(out string errorMessage)
+    {
+        errorMessage = null;
+        if (RelativePath == null || _projectPath != EngineEnvironment.ProjectPath)
+        {
+            return true;
+        }
+
+        string relative = RelativePath;
+        if (!OpenAssetFile.TryFollow(_catalogId, ref relative, out errorMessage))
+        {
+            return false;
+        }
+
+        relative = relative.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+        if (!string.Equals(relative, RelativePath, StringComparison.Ordinal))
+        {
+            RelativePath = relative;
+            FullPath = Path.Combine(_projectPath, relative);
+        }
+
+        return true;
+    }
 
     public bool IsGenerating => _pending != null;
 
@@ -171,6 +200,7 @@ internal sealed partial class MaterialGraphPanel : IDisposable
 
         RelativePath = relative;
         _projectPath = EngineEnvironment.ProjectPath;
+        _catalogId = OpenAssetFile.CatalogIdOf(relative);
         _shaderAssetId = graph.ShaderAssetId;
         _definitionAssetId = graph.DefinitionAssetId;
         _readOnlyReason = graph.ReadOnlyReason;
@@ -230,7 +260,7 @@ internal sealed partial class MaterialGraphPanel : IDisposable
 
     /// <summary>True when another program changed the file since it was read or written here.</summary>
     public bool HasExternalConflict()
-        => _readOnlyReason == null && ReadExternalVersion() is { } version && version != _fileVersion;
+        => _readOnlyReason == null && TryFollowFile(out _) && ReadExternalVersion() is { } version && version != _fileVersion;
 
     /// <summary>The author agreed to lose this version of the file.</summary>
     public void AcceptExternalVersion(string version) => _fileVersion = version;
@@ -245,6 +275,11 @@ internal sealed partial class MaterialGraphPanel : IDisposable
         if (_readOnlyReason != null)
         {
             errorMessage = _readOnlyReason;
+            return false;
+        }
+
+        if (!TryFollowFile(out errorMessage))
+        {
             return false;
         }
 
@@ -364,9 +399,9 @@ internal sealed partial class MaterialGraphPanel : IDisposable
         _lastBuild = build;
         _lastBuildRequest = request;
         // Renamed, moved or deleted since the save: writing would bring the old file back, beside the new one.
-        if (!File.Exists(FullPath))
+        if (!TryFollowFile(out _) || build.GraphFile != RelativePath || !File.Exists(FullPath))
         {
-            Logs.WriteWarning($"Material graph '{RelativePath}' is no longer there: nothing was generated.");
+            Logs.WriteWarning($"Material graph '{build.GraphFile}' is no longer there: nothing was generated.");
             return;
         }
 

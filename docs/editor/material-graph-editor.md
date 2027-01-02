@@ -104,7 +104,7 @@ Each gesture is one entry of the history of the open graph: Ctrl+Z and the Edit 
 ## Limitations
 
 - `Auto apply`, the shape and `Code` are not remembered between two openings.
-- A graph renamed, moved or deleted while open is not followed: its save is refused with a message. Give the file its old name and place back, then save; closing without saving loses the changes. A compilation that ends after the rename writes nothing.
+- A graph renamed or moved in the Content Browser while open is followed by its asset id: the next save writes the new file, and its `.fx` and `.matdef` keep their names. The tab takes the new name at that save. A compilation that ends after the rename writes nothing. A graph deleted, or renamed by another program, is not followed: its save is refused with a message.
 - A remote client edits a graph with the `material_graph.*` commands of [editor-remote-control.md](editor-remote-control.md); it cannot move a node, edit a comment or replace generated files changed by hand.
 - The colour picker of the Inspector is confirmed with Enter: at 1600x900 its OK and Cancel buttons were not visible.
 - Not checked in the running editor: creation from the folder menu, paste, comments, `Tools > Regenerate material graphs` (the message at the opening of the project was seen). A compiler error could not be provoked from a graph: its display is covered by a test with a replaced compiler only.
