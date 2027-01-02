@@ -1863,6 +1863,55 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.Equal(3f, component.RuntimeInstance.CameraOffsetOverride);
     }
 
+    // ---- Particle parameters (ADR-0657) ----------------------------------------------------------------------
+
+    [Fact]
+    public void Particles_ParametersOfTheElement_ReachTheComponent()
+    {
+        var fixture = new Fixture();
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(Emitter(rate: 4f));
+        asset.Parameters.Add(new ParticleParameter { Name = "density" });
+        asset.Parameters.Add(new ParticleParameter { Name = "push", Type = ParticleParameterType.Vector, DefaultVector = new Vector3(1f, 2f, 3f) });
+        asset.Parameters.Add(new ParticleParameter { Name = "tint", Type = ParticleParameterType.Color });
+        var particles = new VisualEffectParticlesElement
+        {
+            ParticleAssetId = fixture.Add(asset, "sparks"),
+            Anchor = new EffectAnchorData { Position = Vector3.Zero },
+        };
+        particles.Parameters["density"] = new VisualEffectParticleParameter { Parameter = "power" };
+        particles.Parameters["push"] = new VisualEffectParticleParameter { Parameters = ["wind", "", "wind"] };
+        particles.Parameters["tint"] = new VisualEffectParticleParameter { Value = [1f, 0f, 0f, 1f] };
+        VisualEffectAsset effect = Effect(1.0, particles);
+        effect.Parameters.Add(new VisualEffectParameter("power", 2f));
+        effect.Parameters.Add(new VisualEffectParameter("wind", 5f));
+
+        fixture.Director().PlayEffect(effect);
+
+        var component = (ParticleSystemComponent)Assert.Single(fixture.Elements()).RootComponent!;
+        Assert.True(component.TryGetParameter("density", out float density));
+        Assert.Equal(2f, density);
+        Assert.True(component.TryGetParameter("push", out Vector3 push));
+        Assert.Equal(new Vector3(5f, 2f, 5f), push);
+        Assert.True(component.TryGetParameter("tint", out Microsoft.Xna.Framework.Color tint));
+        Assert.Equal(Microsoft.Xna.Framework.Color.Red, tint);
+    }
+
+    [Theory]
+    [InlineData("nobody", 1)]
+    [InlineData("density", 3)]
+    public void Particles_AParameterThatDoesNotFit_KeepsTheEffectFromStarting(string name, int length)
+    {
+        var fixture = new Fixture();
+        VisualEffectParticlesElement particles = fixture.Particles(Emitter(rate: 4f));
+        particles.Parameters[name] = new VisualEffectParticleParameter { Value = new float[length] };
+        VisualEffectAsset effect = Effect(1.0, particles);
+
+        fixture.Director().PlayEffect(effect);
+
+        Assert.Empty(fixture.Elements());
+    }
+
     // ---- Allocation ------------------------------------------------------------------------------------------
 
     [Theory]

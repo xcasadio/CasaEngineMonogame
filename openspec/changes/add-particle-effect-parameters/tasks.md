@@ -20,11 +20,12 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Validation : scénarios de lecture, d'entité et du jeu, en `Update` et en `Step` ; aucune allocation ; références et mesure comparées à celles de la pile ; copie, rechargement et `Restart`.
   - Commit : `feat(particles): read the effect parameters while playing`
   - Résultat (2027-01-02) : `SetParameter`, `ResetParameter`, `TryGetParameter` et `ParameterOverrides` sur le composant, clé `parameters` de l'entité. Une instance garde sa copie des seuls modules liés, relue de l'asset à chaque pas ; un effet sans lien passe par les mêmes modules qu'avant. La force et sa courbe sont multipliées à la lecture, pour agir sur les particules déjà nées. Une valeur multipliée est ramenée aux bornes du réglage. Les grilles (`x_grid`, `yaw_degrees`, `jitter_x`…) n'acceptent plus de lien : les changer en jeu allouerait. `SetParameter` rend `false` tant qu'aucun effet n'est chargé. Empreintes de référence inchangées ; aucune allocation avec des valeurs changées à chaque pas. Mesure en Release, une série, µs/pas (fin de phase 2 de la pile entre parenthèses) : simple 17,8 (17,8 à 18,4), courbes 49,9 (50,2 à 50,9), quatre forces 67,0 (66,5 à 67,1), sol 26,1 (25,3 à 25,6), rubans 44,1 (43,3), 10 000 particules 217 (209 à 212) ; aucun seuil franchi. Builds des deux solutions sans erreur, 1286 tests réussis, 1 ignoré.
-- [ ] ⏳ 1.3 Transmettre les paramètres d'un `.vfx` à son élément `particles`.
+- [x] ✅ 1.3 Transmettre les paramètres d'un `.vfx` à son élément `particles`.
   - Dépend de : 1.2.
   - Fichiers : `VisualEffectElements.cs`, `VisualEffectValidator.cs`, `VisualEffectRuntime.cs`, `VisualEffectAssetJsonSerializer.cs`, `VisualEffectAssetJsonWriter.cs`.
   - Validation : scénario « Puissance transmise », refus, octets inchangés pour chaque `.vfx` de `Projects/`.
   - Commit : `feat(effects): give parameters to the particles of a visual effect`
+  - Résultat (2027-01-02) : clé `parameters` de l'élément `particles`, version 18 du `.vfx` écrite seulement si elle est utilisée. Chaque entrée a une seule forme : `value` (nombre, `{x,y,z}` ou `{r,g,b,a}` de 0 à 1), `parameter` (un nombre) ou `parameters` (trois ou quatre noms, un nom vide garde la composante). Une composante de couleur va de 0 à 1, comme les couleurs d'un `.vfx`. Un paramètre absent ou d'une autre forme empêche l'effet de démarrer. Aucun `.vfx` de `Projects/` ne change de version. 1346 tests des effets réussis après la mise à jour des deux tests qui nommaient la version 17 ; builds des deux solutions sans erreur.
 - [ ] ⏳ 1.4 Ajouter l'action de cutscene `SetParticleParameter`.
   - Dépend de : 1.2.
   - Fichiers : `CasaEngine/Framework/Cutscenes/`, catalogue d'actions de l'éditeur.
