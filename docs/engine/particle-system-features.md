@@ -141,6 +141,73 @@ For each living particle: `Age += dt`; at `Age >= Lifetime` it is killed. Otherw
 
 A file holds the whole stack, repeated and switched-off modules included (see [Serialization](#serialization)). The Inspector does not add, move or switch off a module of the stack yet: it edits one module of each type, and the forces.
 
+### Moving C# code from the fixed groups
+
+Code written for the fixed groups of a definition reads modules instead. `M<T>()` below stands for `emitter.FindModule<T>()`, which returns **null** when the emitter has no module of that type: a converted file only holds a module for a setting that differs from the default, so `Renderer.Flipbook.FrameCount`, 1 before, is a null `FindModule<FlipbookModule>()`. `GetOrAddModule<T>()` adds the module and returns it.
+
+| Before | Now |
+|---|---|
+| `Name`, `EmitterId`, `SubEmitters`, `Enabled`, `Duration`, `Looping`, `StartDelay`, `MaxParticles` | unchanged |
+| `Emission.RateOverTime` | `M<RateModule>().Rate` |
+| `Emission.Bursts` | `M<BurstsModule>().Bursts` |
+| `Shape.*` | `M<ShapeModule>()`, same names |
+| `Initial.Lifetime`, `Speed`, `Rotation`, `AngularVelocity`, `Size`, `UniformSize`, `StartColor` | `M<ParticleModule>()`, same names |
+| `Initial.VelocityAdd` | `M<AddVelocityModule>().Velocity` |
+| `Initial.VelocityAddXGrid`, `VelocityAddYGrid`, `VelocityAddZGrid` | `M<AddVelocityModule>().XGrid`, `YGrid`, `ZGrid` |
+| `Initial.MeshYawDegrees`, `MeshRotationDegrees`, `MeshAngularVelocity` | `M<MeshRotationModule>().YawDegrees`, `RotationDegrees`, `AngularVelocity` |
+| `Flip.XProbability`, `YProbability` | `M<FlipModule>()`, same names |
+| `Simulation.SimulationSpace` | `SimulationSpace` of the emitter |
+| `Simulation.Gravity`, `GravityScale` | `M<GravityModule>().Acceleration`, their product |
+| `Simulation.Drag` | `M<DragModule>().Drag` |
+| `Simulation.Damping` | `M<DampingModule>().Damping` |
+| `Simulation.Forces` | one `AttractionModule`, `VortexModule`, `DirectionalModule`, `OrbitModule` or `RadialModule` per force |
+| `Simulation.SizeOverLifetime`, `AlphaOverLifetime`, `VelocityOverLifetime` | `Curve` of `SizeOverLifeModule`, `AlphaOverLifeModule`, `SpeedOverLifeModule` |
+| `Simulation.ColorOverLifetime` | `M<ColorOverLifeModule>().Gradient` |
+| `Simulation.MeshAngularDamping`, `MeshAngularVelocityOverLifetime` | `M<MeshRotationModule>().AngularDamping`, `AngularVelocityOverLife` |
+| `Collision.*` | `M<GroundModule>()`, same names |
+| `Renderer.*`, except `Flipbook` | `M<DrawModule>()`, same names |
+| `Renderer.Flipbook.*` | `M<FlipbookModule>()`, same names |
+| `Trail.*` | `M<RibbonModule>()`, same names |
+| a group set to `null` (`Collision`, `Trail`) | the module is not in the stack |
+
+Types:
+
+| Before | Now |
+|---|---|
+| `ParticleEmissionModule` | `RateModule` and `BurstsModule` |
+| `ParticleShapeModule` | `ShapeModule` |
+| `ParticleInitialModule` | `ParticleModule`, `AddVelocityModule`, `MeshRotationModule` |
+| `ParticleFlipModule` | `FlipModule` |
+| `ParticleSimulationModule` | the update modules above |
+| `ParticleGroundCollisionModule` | `GroundModule` |
+| `ParticleRendererModule`, `ParticleFlipbookModule` | `DrawModule`, `FlipbookModule` |
+| `ParticleTrailModule` (`MinPoints`, `MaxPointsLimit`, `PointBudget`, `GetRibbonCount`, `GetPointCount`) | `RibbonModule`, same members |
+| `ParticleForce`, its `Type` | `ForceModule` (`ForceModule.Create(type)`), its `ForceType` |
+| `ParticleEffectAssetJsonSerializer.MigrateToCurrent` | removed: `Load` reads the older versions |
+
+Behaviour of code that builds an emitter: a new emitter holds `particle`, `move` and `draw` only, so it emits nothing until a `RateModule` or a `BurstsModule` is added (a fixed group emitted 10 per second), and a `GravityModule` acts as soon as it is added, at (0, -9.81, 0) (the gravity factor was 0).
+
+A file written by code in version 11 uses other keys than the older versions (the older ones are still read):
+
+| Versions 1 to 10 | Version 11 |
+|---|---|
+| `emission.rate_over_time`, `emission.bursts` | `rate.rate`, `bursts.bursts` |
+| `shape.*` | `shape`, same keys |
+| `initial.lifetime`, `speed`, `rotation`, `angular_velocity`, `size`, `uniform_size`, `start_color` | `particle`, same keys |
+| `initial.velocity_add`, `velocity_add_grid.x/y/z` | `add_velocity.velocity`, `x_grid`, `y_grid`, `z_grid` |
+| `initial.mesh_yaw_degrees`, `mesh_rotation_degrees`, `mesh_angular_velocity` | `mesh_rotation.yaw_degrees`, `rotation_degrees`, `angular_velocity` |
+| `flip.*` | `flip`, same keys |
+| `simulation.simulation_space` | `simulation_space` of the emitter |
+| `simulation.gravity` × `gravity_scale` | `gravity.acceleration` |
+| `simulation.drag`, `damping` | `drag.drag`, `damping.damping` |
+| `simulation.size_over_lifetime`, `alpha_over_lifetime`, `velocity_over_lifetime` | `curve` of `size_over_life`, `alpha_over_life`, `speed_over_life` |
+| `simulation.color_over_lifetime` | `color_over_life.gradient` |
+| `simulation.forces[]` | one module per force, named by its `type` |
+| `simulation.mesh_angular_damping`, `mesh_angular_velocity_over_lifetime` | `mesh_rotation.angular_damping`, `angular_velocity_over_lifetime` |
+| `collision.*`, `collision.jitter.x/y/z` | `ground`, same keys, `jitter_x`, `jitter_y`, `jitter_z` |
+| `renderer.*`, `renderer.flipbook.*` | `draw` and `flipbook`, same keys |
+| `trail.*` | `ribbon`, same keys |
+
 ### Forces
 
 A force ([ADR-0439](../decisions/0439-particle-forces.md)) is one module of the stack: `AttractionModule`, `VortexModule`, `OrbitModule`, `RadialModule` or `DirectionalModule`, all `ForceModule`, applied to every particle in the order of the stack. It has a `Center`, an `Axis` through it, a `Strength` range drawn once per particle at its birth and an `OverLifetime` curve that multiplies the strength.
