@@ -110,6 +110,7 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
   Commit : `docs(openspec): record the validation of the duplicate removal`.
   **Tâches 1.1 à 4.2, lot jour 5 :** Suite complète du lot jour 5 (`integration/day-lot-5`, `c5f60d1e6`, MGUI `04be13f5`) le 2027-01-01, par groupes sous le chien de garde : MGUI 5973 tests réussis (24 groupes), moteur 25447 (43 groupes), aucun échec ni test ignoré ; les deux solutions 0 erreur, `openspec validate --all` 126/126, `check_docs.py --strict` 0. La tâche reste ouverte : les groupes 4 (fin), 5 et 6 restent à faire.
   **Tâches 1.1 à 4.5, lot jour 6 :** Suite complète du lot jour 6 (`integration/day-lot-6`, `b91a9ea68`, MGUI `13ba663b`) le 2027-01-02, par groupes sous le chien de garde : MGUI 6002 tests réussis (24 groupes), moteur 25562 (43 groupes), aucun échec ni test ignoré ; les deux solutions 0 erreur, `openspec validate --all` 127/127, `check_docs.py --strict` 0. Relecture du dessin commun acceptée. La tâche reste ouverte : les groupes 5, 6 et la tâche 7.1 restent à faire.
+  **Suite complète.** Lot jour 7 (`integration/day-lot-7`, `d161c091a`, MGUI `13ba663b`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6002 tests réussis (24 groupes), moteur 25928 réussis et 1 mesure non lancée (43 groupes), aucun échec ; les deux solutions 0 erreur, `openspec validate --all` 130/130, `check_docs.py --strict` 0. La tâche reste ouverte.
 
 ## Points ouverts
 

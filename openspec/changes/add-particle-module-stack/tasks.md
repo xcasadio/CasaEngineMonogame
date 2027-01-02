@@ -121,6 +121,7 @@ Relecture : `revue-particle-module-stack-phase2-2027-01-02.md`.
   - Validation : captures et compte rendu pour l'auteur.
   - Commit : `docs(openspec): record the trial of the particle module stack`
   - Résultat (2027-01-02) : essai joué, compte rendu et images dans `E:/temp-ai/CasaEngineMonogame/particle-stack-essai-2027-01-02/`. Six anciens effets (versions 1 à 3) : 0 pixel différent entre `main` et la branche ; un fichier de version 2 et un de version 3 enregistrés en version 11 donnent la même image ; ajout, déplacement, coupure, annulation, enregistrement et réouverture conformes. Les deux solutions compilent sans erreur. **Restent** : la relecture indépendante et la suite complète par groupes (demandées au coordinateur ; les règles du lot excluent la suite complète dans les tâches).
+  **Suite complète.** Lot jour 7 (`integration/day-lot-7`, `d161c091a`, MGUI `13ba663b`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6002 tests réussis (24 groupes), moteur 25928 réussis et 1 mesure non lancée (43 groupes), aucun échec ; les deux solutions 0 erreur, `openspec validate --all` 130/130, `check_docs.py --strict` 0. La tâche reste en 🧪 pour ce qui demande une personne.
 
 ## Points ouverts
 

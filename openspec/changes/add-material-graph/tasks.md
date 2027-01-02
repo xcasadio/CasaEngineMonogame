@@ -182,6 +182,7 @@ Tailles : S petite, M moyenne, L grande.
 - [ ] ⏳ 4.1 (S) Build des deux solutions ; suite complète par groupes sous le chien de garde ; tests de MGUI ; revue indépendante du code ; `openspec validate --all`. Noter les résultats ici.
   - Dépend de : toutes.
   - Commit : `docs(openspec): record the validation of the material graph`
+  **Suite complète.** Lot jour 7 (`integration/day-lot-7`, `d161c091a`, MGUI `13ba663b`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6002 tests réussis (24 groupes), moteur 25928 réussis et 1 mesure non lancée (43 groupes), aucun échec ; les deux solutions 0 erreur, `openspec validate --all` 130/130, `check_docs.py --strict` 0. La tâche reste ouverte : les étapes 3 et suivantes ne sont pas faites.
 
 ## Décisions de l'auteur
 
