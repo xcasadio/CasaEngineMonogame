@@ -49,11 +49,12 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Validation : tests d'ajout, renommage, retrait refusé, lien, annulation, enregistrement et commandes.
   - Commit : `feat(editor): edit the parameters of a particle effect`
   - Résultat (2027-01-02) : catégorie « parameters » du panneau, lien par réglage dans les modules, valeurs d'essai de l'aperçu hors historique, commandes `particle.add_parameter` et `particle.remove_parameter` (liste des commandes du guide de pilotage mise à jour). Tests éditeur et particules : 2009 réussis, 1 ignoré (`ParticleStackReferenceTests` non relancée, le runtime n'est pas touché). Captures faites avec la tâche 2.2.
-- [ ] ⏳ 2.2 Montrer les paramètres sur une entité et sur l'élément `particles` d'un `.vfx`, avec retour au défaut.
+- [x] ✅ 2.2 Montrer les paramètres sur une entité et sur l'élément `particles` d'un `.vfx`, avec retour au défaut.
   - Dépend de : 1.3, 2.1.
   - Fichiers : Inspector d'entité, `EditorInspectorOptions.cs`, `VisualEffectAssetInspectorPanel.cs`.
   - Validation : tests d'édition, d'annulation et d'enregistrement ; éditeur lancé et capturé sur une copie de projet.
   - Commit : `feat(editor): set particle parameters on entities and effects`
+  - Résultat (2027-01-02) : section « Parameters » du composant de particules (retour au défaut = aucune valeur gardée par l'entité ; écrire la valeur par défaut revient au même), source par paramètre sur l'élément `particles` (défaut, constante, paramètre de l'effet visuel), commande `particle.set_entity_parameter`. Corrigé au passage : à distance, `null` était lu comme un argument absent, donc délier un réglage par `particle.set_property` échouait (test rouge puis vert). Tests éditeur : 922 réussis ; les deux solutions compilent. Éditeur essayé sur une copie de SampleProject, captures `particules-parametres-2` à `5`.
 
 - [ ] ⏳ 2.3 Avertir, dans la validation de la cutscene, d'un `SetParticleParameter` non attendu dont la durée dépasse la fin de la séquence.
   - Dépend de : 1.4.

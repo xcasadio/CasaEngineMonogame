@@ -8,6 +8,8 @@ using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Remote;
 using static CasaEngine.Editor.Remote.EditorRemoteGuards;
+using CasaEngine.Framework.Scene.Entities.Components;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Editor.Remote;
 
@@ -98,7 +100,7 @@ internal static class EditorRemoteParticleCommands
                 RequireEditable(host);
                 RemoteAssetReference asset = OpenParticle(call, host);
                 string property = call.GetString("property", 128);
-                JsonElement value = call.GetArgument("value");
+                JsonElement value = property.Contains(".bindings.", StringComparison.Ordinal) ? ValueOrNull(call) : call.GetArgument("value");
                 // An object, an array or null is the text of the file; the rest reads as for the other set_property commands.
                 string raw = value.ValueKind is JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Null
                     ? CheckLength(value.GetRawText())
@@ -249,6 +251,75 @@ internal static class EditorRemoteParticleCommands
                 host.RefreshWorldViews();
                 call.Succeed(new { component_id = component.Id });
             }));
+
+        RegisterEntityParameter(registry, host);
+    }
+
+    private static void RegisterEntityParameter(RemoteCommandRegistry registry, IEditorRemoteHost host)
+        => registry.Register(new RemoteCommand(
+            "particle.set_entity_parameter",
+            "Gives the particle component of an entity its own value of a parameter of the effect, or removes it with null (the default of the effect). value: a number, {x,y,z} or {r,g,b,a}, after the type of the parameter. Undoable in the world history.",
+            "{\"type\":\"object\",\"properties\":{\"entity_id\":{\"type\":\"string\"},\"parameter\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"entity_id\",\"parameter\",\"value\"],\"additionalProperties\":false}",
+            readOnly: false,
+            destructive: false,
+            call =>
+            {
+                RequireEditable(host);
+                Entity entity = EditorRemoteReadCommands.RequireEntity(host, call.GetGuid("entity_id"));
+                System.Collections.Generic.List<ParticleSystemComponent> components = EditorParticleParameterOverrides.FindComponents(entity);
+                if (components.Count != 1)
+                {
+                    throw new RemoteArgumentException($"The entity has {components.Count} particle system components: exactly one is needed.");
+                }
+
+                string name = call.GetString("parameter", 128);
+                ParticleParameter parameter = components[0].ParticleEffectAsset?.FindParameter(name)
+                    ?? throw new RemoteArgumentException($"The particle effect of the entity declares no parameter '{name}'.");
+                JsonElement given = ValueOrNull(call);
+                ParticleParameterValue value = given.ValueKind == JsonValueKind.Null
+                    ? EditorParticleParameterOverrides.DefaultOf(parameter)
+                    : ReadValue(parameter, given);
+                EditorWorldOperations.SetParticleParameter(
+                    EditorRemoteEditCommands.WorldContext, components[0], parameter, value, $"Set particle parameter {name}");
+                host.RefreshWorldViews();
+                call.Succeed(new { component_id = components[0].Id, parameter = name });
+            }));
+
+    // The protocol reads a null argument as an absent one; here an explicit null removes what is there.
+    private static JsonElement ValueOrNull(RemoteCall call)
+        => call.Request.Params is { } parameters && parameters.TryGetProperty("value", out JsonElement value)
+            ? value
+            : call.GetArgument("value");
+
+    private static ParticleParameterValue ReadValue(ParticleParameter parameter, JsonElement value)
+    {
+        switch (parameter.Type)
+        {
+            case ParticleParameterType.Number when value.ValueKind == JsonValueKind.Number && float.IsFinite(value.GetSingle()):
+                return ParticleParameterValue.From(value.GetSingle());
+            case ParticleParameterType.Vector when TryReadNumber(value, "x", out float x) && TryReadNumber(value, "y", out float y)
+                && TryReadNumber(value, "z", out float z):
+                return ParticleParameterValue.From(new Vector3(x, y, z));
+            case ParticleParameterType.Color when TryReadByte(value, "r", out byte r) && TryReadByte(value, "g", out byte g)
+                && TryReadByte(value, "b", out byte b) && TryReadByte(value, "a", out byte a):
+                return ParticleParameterValue.From(new Color(r, g, b, a));
+            default:
+                throw new RemoteArgumentException($"'value' does not fit a {parameter.Type.ToString().ToLowerInvariant()} parameter.");
+        }
+    }
+
+    private static bool TryReadNumber(JsonElement value, string key, out float number)
+    {
+        number = 0f;
+        return value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out JsonElement item)
+            && item.ValueKind == JsonValueKind.Number && item.TryGetSingle(out number) && float.IsFinite(number);
+    }
+
+    private static bool TryReadByte(JsonElement value, string key, out byte number)
+    {
+        number = 0;
+        return value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out JsonElement item)
+            && item.ValueKind == JsonValueKind.Number && item.TryGetByte(out number);
     }
 
     private static object DescribeDefault(ParticleParameter parameter)

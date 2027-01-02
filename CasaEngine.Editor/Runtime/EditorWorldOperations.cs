@@ -13,6 +13,8 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 
+using CasaEngine.Framework.Particles.Authoring;
+
 namespace CasaEngine.Editor.Runtime;
 
 /// <summary>Where a component sits in its entity.</summary>
@@ -373,6 +375,37 @@ internal static class EditorWorldOperations
     /// Puts a particle asset on an entity, as dropping it on the entity does (ADR-0093 P6): an existing particle system
     /// component takes the asset, otherwise a new one is attached. One undoable entry; returns the component.
     /// </summary>
+    /// <summary>
+    /// Gives a particle component its value of a parameter, as one history entry; the default of the effect removes the value
+    /// of the entity. Returns false when the history refuses changes.
+    /// </summary>
+    public static bool SetParticleParameter(
+        EditorHistoryContext context,
+        ParticleSystemComponent component,
+        ParticleParameter parameter,
+        ParticleParameterValue value,
+        string description)
+    {
+        if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+        {
+            return false;
+        }
+
+        string name = parameter.Name;
+        ParticleParameterValue? previous = EditorParticleParameterOverrides.Stored(component, name);
+        ParticleParameterValue? next = EditorParticleParameterOverrides.ToStored(parameter, value);
+        if (previous == next)
+        {
+            return true;
+        }
+
+        EditorHistoryService.Current.Execute(context, new EditorDelegateCommand(
+            description,
+            () => EditorParticleParameterOverrides.Apply(component, name, next),
+            () => EditorParticleParameterOverrides.Apply(component, name, previous)));
+        return true;
+    }
+
     public static ParticleSystemComponent DropParticleAsset(
         EditorHistoryContext context,
         Entity entity,

@@ -202,6 +202,18 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
     }
 
     [Fact]
+    public void SetProperty_WithAnExplicitNull_UnbindsASetting()
+    {
+        Guid id = Catalog("Particles/Unbind.particle");
+
+        // Written as text: the test codec drops a null member of an object.
+        Ok(Call("particle.set_property", JsonDocument.Parse(
+            $"{{\"asset\":\"{id}\",\"property\":\"emitter0.modules[1].bindings.rate\",\"value\":null}}").RootElement));
+
+        Assert.Equal("null", Assert.Single(_host.ParticleSets).Item3);
+    }
+
+    [Fact]
     public void ModuleCommands_RefuseABadArgumentOrARefusedChange()
     {
         Guid id = Catalog("Particles/Fire.particle");
@@ -236,6 +248,34 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
         Assert.False(rate.GetProperty("fixed").GetBoolean());
         Assert.Equal(12f, rate.GetProperty("settings").GetProperty("rate").GetSingle());
         Assert.Contains(rate.GetProperty("keys").EnumerateArray(), key => key.GetString() == "rate");
+    }
+
+    [Fact]
+    public void SetEntityParameter_KeepsTheValue_RemovesItWithNull_AndRefusesAWrongValue()
+    {
+        var effect = new ParticleEffectAsset { Name = "fire" };
+        effect.Emitters.Add(new ParticleEmitterDefinition { Modules = { new RateModule() } });
+        effect.Parameters.Add(new ParticleParameter { Name = "density" });
+        var component = new ParticleSystemComponent();
+        var entity = new Entity { Name = "Torch", RootComponent = component };
+        component.SetParticleEffectAsset(effect, 1u);
+        var world = new World { Name = "Level" };
+        CasaEngine.EditorServices.EditorWorldEditingService.AttachEntity(world, entity, null);
+        _host.CurrentWorld = world;
+        string id = entity.Id.ToString();
+
+        Ok(Call("particle.set_entity_parameter", new { entity_id = id, parameter = "density", value = 2.5 }));
+        Assert.Equal(2.5f, component.ParameterOverrides["density"].Number);
+
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Call("particle.set_entity_parameter", new { entity_id = id, parameter = "density", value = "two" }).Error!.Code);
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Call("particle.set_entity_parameter", new { entity_id = id, parameter = "missing", value = 1 }).Error!.Code);
+        Assert.Equal(2.5f, component.ParameterOverrides["density"].Number);
+
+        // Written as text: the test codec drops a null member.
+        Ok(Call("particle.set_entity_parameter", JsonDocument.Parse($"{{\"entity_id\":\"{id}\",\"parameter\":\"density\",\"value\":null}}").RootElement));
+        Assert.Empty(component.ParameterOverrides);
+        Assert.True(Ok(Call("history.undo")).GetProperty("done").GetBoolean());
+        Assert.Equal(2.5f, component.ParameterOverrides["density"].Number);
     }
 
     [Fact]
