@@ -56,6 +56,8 @@ In a world, a selected entity (or a selected particle component) with an effect 
 
 ## Actions
 
+The buttons and the fields of a curve or of a gradient go to the next line when the Inspector is too narrow for one.
+
 | Action | Where | Effect |
 |---|---|---|
 | **Frame effect** | Toolbar above the preview | Frames the view on the effect. |
