@@ -15,3 +15,6 @@ Aucun. Réponses de l'auteur (2027-01-02) :
 - Arrondi : six chiffres significatifs.
 - Double-clic : toutes les lignes dépliées et filtrées, même hors de la zone de défilement.
 - Les textes en lecture seule et les éditeurs hors `MGInspector` restent hors périmètre.
+- Accepté : après un double-clic qui élargit la colonne, un vecteur peut passer sur deux niveaux.
+- Accepté : `InternalsVisibleTo` de `MGUI.Core` vers `CasaEngine.Editor`, sans API publique nouvelle.
+- Corrigé à la demande de l'auteur (P1 de la relecture) : dans un nombre optionnel, `1,5` se lit 1.5 comme dans les autres champs de l'Inspector (ADR MGUI 0053) ; `1 000` y reste refusé, comme ailleurs dans l'Inspector.
