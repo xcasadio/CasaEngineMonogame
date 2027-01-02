@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using CasaEngine.Core.Serialization;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Remote.Protocol;
@@ -262,6 +263,6 @@ internal static class EditorRemoteMaterialGraphCommands
             throw new RemoteArgumentException($"A value is limited to {EditorRemoteValidation.MaxPropertyTextLength} characters.");
         }
 
-        return JToken.Parse(raw);
+        return JsonHelper.ParseToken(raw);
     }
 }

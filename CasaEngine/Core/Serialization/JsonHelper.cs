@@ -100,6 +100,19 @@ public static class JsonHelper
         return document;
     }
 
+    /// <summary>Reads any JSON value, object or not, keeping a text that looks like a date as a text.</summary>
+    public static JToken ParseToken(string json)
+    {
+        using var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None };
+        var token = JToken.Load(reader);
+        while (reader.Read())
+        {
+            // Only comments may follow the value: anything else makes the reader throw.
+        }
+
+        return token;
+    }
+
     //================================ Load ======================================
     public static string GetString(this JToken element)
     {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices.MaterialGraphs;
 using CasaEngine.EditorServices.Materials;
 using CasaEngine.Framework.Materials;
@@ -205,7 +206,7 @@ internal sealed class MaterialGraphDocumentMapper
     {
         int separator = text?.IndexOf(':') ?? -1;
         return separator > 0 && Enum.TryParse<MaterialPropertyType>(text[..separator], out var type)
-            ? MaterialValueJsonSerializer.Load(type, JToken.Parse(text[(separator + 1)..]))
+            ? MaterialValueJsonSerializer.Load(type, JsonHelper.ParseToken(text[(separator + 1)..]))
             : null;
     }
 
