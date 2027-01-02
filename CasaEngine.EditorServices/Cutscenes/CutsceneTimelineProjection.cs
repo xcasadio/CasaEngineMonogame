@@ -340,6 +340,12 @@ public static class CutsceneTimelineProjection
                 case FadeEntityCutsceneActionData fadeEntity:
                     return PlaceDeclared(action, fadeEntity.EntityName, start, fadeEntity.Seconds);
 
+                case SetParticleParameterCutsceneActionData particleParameter:
+                    {
+                        double seconds = PlaceDeclared(action, particleParameter.EntityName, start, particleParameter.Duration);
+                        return particleParameter.Wait ? seconds : 0;
+                    }
+
                 case TintGroupCutsceneActionData tintGroup:
                     {
                         double seconds = Clamp(tintGroup.Seconds);

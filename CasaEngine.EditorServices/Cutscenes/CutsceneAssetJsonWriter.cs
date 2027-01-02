@@ -576,6 +576,30 @@ public static class CutsceneAssetJsonWriter
 
                 break;
 
+            case SetParticleParameterCutsceneActionData particleAction:
+                if (particleAction.EntityName != null)
+                {
+                    node["entity"] = particleAction.EntityName;
+                }
+
+                if (particleAction.Parameter != null)
+                {
+                    node["parameter"] = particleAction.Parameter;
+                }
+
+                if (particleAction.Value is { } particleValue)
+                {
+                    node["value"] = particleValue;
+                }
+
+                node["duration"] = particleAction.Duration;
+                if (!particleAction.Wait)
+                {
+                    node["wait"] = false;
+                }
+
+                break;
+
             case CameraShakeCutsceneActionData cameraShakeAction:
                 SaveCameraShake(cameraShakeAction, node);
                 break;

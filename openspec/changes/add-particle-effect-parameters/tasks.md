@@ -26,11 +26,12 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Validation : scénario « Puissance transmise », refus, octets inchangés pour chaque `.vfx` de `Projects/`.
   - Commit : `feat(effects): give parameters to the particles of a visual effect`
   - Résultat (2027-01-02) : clé `parameters` de l'élément `particles`, version 18 du `.vfx` écrite seulement si elle est utilisée. Chaque entrée a une seule forme : `value` (nombre, `{x,y,z}` ou `{r,g,b,a}` de 0 à 1), `parameter` (un nombre) ou `parameters` (trois ou quatre noms, un nom vide garde la composante). Une composante de couleur va de 0 à 1, comme les couleurs d'un `.vfx`. Un paramètre absent ou d'une autre forme empêche l'effet de démarrer. Aucun `.vfx` de `Projects/` ne change de version. 1346 tests des effets réussis après la mise à jour des deux tests qui nommaient la version 17 ; builds des deux solutions sans erreur.
-- [ ] ⏳ 1.4 Ajouter l'action de cutscene `SetParticleParameter`.
+- [x] ✅ 1.4 Ajouter l'action de cutscene `SetParticleParameter`.
   - Dépend de : 1.2.
   - Fichiers : `CasaEngine/Framework/Cutscenes/`, catalogue d'actions de l'éditeur.
   - Validation : plusieurs cadences, saut, entité sans composant ou avec deux, catalogue.
   - Commit : `feat(cutscenes): change a particle parameter over time`
+  - Résultat (2027-01-02) : action `SetParticleParameter` (`entity`, `parameter`, `value`, `duration` en secondes, `wait` vrai par défaut), catalogue, inspecteur, résumé, timeline et validation compris. Elle règle un paramètre de type nombre ; l'entité a exactement un composant de particules, sinon la lecture échoue avec un message. Le moteur n'a pas de « passer la cutscene » : un jeu passe une cutscene en arrêtant sa lecture. Toute fin de lecture (terminée, arrêtée, échouée, remplacée) donne donc aussitôt la valeur finale aux changements en cours, même non attendus. Une action ultérieure sur le même paramètre reprend la main. 4300 tests de cutscene réussis ; builds des deux solutions sans erreur.
 
 ## 2. Éditeur
 

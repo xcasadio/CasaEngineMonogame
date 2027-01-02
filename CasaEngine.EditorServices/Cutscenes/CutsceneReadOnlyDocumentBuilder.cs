@@ -344,6 +344,14 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("layering", fadeEntityAction.Layering?.ToString() ?? string.Empty);
                 break;
 
+            case SetParticleParameterCutsceneActionData particleAction:
+                node.AddProperty("entity", particleAction.EntityName ?? string.Empty);
+                node.AddProperty("parameter", particleAction.Parameter ?? string.Empty);
+                node.AddProperty("value", particleAction.Value is { } particleValue ? FormatNumber(particleValue) : string.Empty);
+                node.AddProperty("duration", FormatNumber(particleAction.Duration));
+                node.AddProperty("wait", FormatBool(particleAction.Wait));
+                break;
+
             case TintGroupCutsceneActionData tintGroupAction:
                 node.AddProperty("group", tintGroupAction.Group ?? string.Empty);
                 node.AddProperty("color", tintGroupAction.Color is { } groupColor ? FormatVector3(groupColor) : string.Empty);

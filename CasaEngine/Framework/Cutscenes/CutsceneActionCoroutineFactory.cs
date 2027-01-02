@@ -488,6 +488,30 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case SetParticleParameterCutsceneActionData particleAction:
+                {
+                    if (!TryStartParticleParameter(particleAction, world, owner, out CutsceneParticleRamp ramp, out float rampFrom, out string particleFailure))
+                    {
+                        FailPlay(owner, particleFailure, playToken);
+                        yield break;
+                    }
+
+                    if (ramp == null)
+                    {
+                        break;
+                    }
+
+                    IEnumerator follow = FollowParticleRamp(owner, ramp, rampFrom, particleAction.Duration, playToken);
+                    if (particleAction.Wait)
+                    {
+                        yield return follow;
+                        break;
+                    }
+
+                    owner.Coroutines.StartCoroutine(follow, owner, "Cutscene.SetParticleParameter");
+                    break;
+                }
+
             case PlayEffectCutsceneActionData playEffectAction:
                 {
                     if (!owner.TryDrawEffectSeed(playEffectAction, playToken, out uint drawnEffectSeed))
@@ -2269,6 +2293,99 @@ internal static class CutsceneActionCoroutineFactory
         owner.StartCameraShake(camera, in settings);
         failure = null;
         return true;
+    }
+
+    // Applies the value at once when the action has no duration (ramp is then null), or gives the ramp to follow. Everything
+    // is checked before anything changes.
+    private static bool TryStartParticleParameter(
+        SetParticleParameterCutsceneActionData action, World world, CutsceneDirector owner, out CutsceneParticleRamp ramp, out float from, out string failure)
+    {
+        ramp = null;
+        from = 0f;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"SetParticleParameter: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        // The root, the listed components, and what hangs under either of them, like Entity.GetComponent.
+        ParticleSystemComponent particles = null;
+        int count = 0;
+        CountParticles(entity.RootComponent, ref particles, ref count);
+        foreach (EntityComponent listed in entity.Components)
+        {
+            CountParticles(listed, ref particles, ref count);
+        }
+
+        if (count != 1)
+        {
+            failure = $"SetParticleParameter: entity '{action.EntityName}' must have exactly one ParticleSystemComponent, but has {count}.";
+            return false;
+        }
+
+        if (!particles.TryGetParameter(action.Parameter, out from))
+        {
+            failure = $"SetParticleParameter: the particle effect of entity '{action.EntityName}' has no number parameter '{action.Parameter}'.";
+            return false;
+        }
+
+        failure = null;
+        float to = action.Value ?? from;
+        owner.ReleaseParticleParameter(particles, action.Parameter);
+        if (action.Duration > 0f)
+        {
+            ramp = owner.AddParticleRamp(particles, action.Parameter, to);
+        }
+        else
+        {
+            particles.SetParameter(action.Parameter, to);
+        }
+
+        return true;
+    }
+
+    private static void CountParticles(EntityComponent component, ref ParticleSystemComponent particles, ref int count)
+    {
+        if (component is ParticleSystemComponent found)
+        {
+            particles = found;
+            count++;
+        }
+
+        if (component is SceneComponent scene)
+        {
+            for (int index = 0; index < scene.Children.Count; index++)
+            {
+                CountParticles(scene.Children[index], ref particles, ref count);
+            }
+        }
+    }
+
+    // Linear over the play clock, like MoveBy. A play that ends first leaves the final value to the director.
+    private static IEnumerator FollowParticleRamp(CutsceneDirector owner, CutsceneParticleRamp ramp, float from, float seconds, int playToken)
+    {
+        double start = owner.PlayElapsedSeconds;
+        long startStep = owner.PlayElapsedFrames;
+        int steps = owner.IsManualClock ? owner.StepsFor(seconds) : 0;
+        while (!ramp.IsDone)
+        {
+            yield return null;
+            if (owner.IsPlayAborted(playToken) || ramp.IsDone)
+            {
+                yield break;
+            }
+
+            float progress = GestureProgress(owner, start, startStep, seconds, steps);
+            if (progress >= 1f)
+            {
+                break;
+            }
+
+            ramp.Component.SetParameter(ramp.Parameter, from + ((ramp.To - from) * progress));
+        }
+
+        ramp.Finish();
     }
 
     /// <summary>

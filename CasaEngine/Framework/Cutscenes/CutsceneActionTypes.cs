@@ -45,6 +45,7 @@ public static class CutsceneActionTypes
     public const string TintGroup = "TintGroup";
     public const string AnimateTransform = "AnimateTransform";
     public const string CameraShake = "CameraShake";
+    public const string SetParticleParameter = "SetParticleParameter";
     public const string ShowDialogue = "ShowDialogue";
     public const string CloseDialogue = "CloseDialogue";
     public const string SetTextureFlipbook = "SetTextureFlipbook";

@@ -71,9 +71,9 @@ public sealed class CutsceneActionPropertyEditorTests
             foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
             {
                 // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0355), a
-                // camera shake (ADR-0417), a visual effect (ADR-0351) and a dialogue line (ADR-0569) leave a key out at its default, so their flags take the value other than their default
+                // camera shake (ADR-0417), a visual effect (ADR-0351), a particle parameter (ADR-0657) and a dialogue line (ADR-0569) leave a key out at its default, so their flags take the value other than their default
                 // (most default to true; the hold at the end of an orbit, ADR-0387, defaults to false).
-                bool otherFlag = type is CutsceneActionTypes.CameraShot or CutsceneActionTypes.CameraShake or CutsceneActionTypes.PlayEffect or CutsceneActionTypes.ShowDialogue && property.Kind == CutsceneActionPropertyKind.Boolean;
+                bool otherFlag = type is CutsceneActionTypes.CameraShot or CutsceneActionTypes.CameraShake or CutsceneActionTypes.PlayEffect or CutsceneActionTypes.ShowDialogue or CutsceneActionTypes.SetParticleParameter && property.Kind == CutsceneActionPropertyKind.Boolean;
                 object? value = otherFlag
                     ? !(bool)property.GetValue(action)!
                     : property.Kind == CutsceneActionPropertyKind.Enum ? Samples(property).Last() : Sample(property);
@@ -407,7 +407,7 @@ public sealed class CutsceneActionPropertyEditorTests
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
             CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.FollowPath, CutsceneActionTypes.StopSound, CutsceneActionTypes.TintGroup,
             CutsceneActionTypes.AnimateTransform, CutsceneActionTypes.CameraShake, CutsceneActionTypes.ShowDialogue, CutsceneActionTypes.CloseDialogue,
-            CutsceneActionTypes.SetTextureFlipbook,
+            CutsceneActionTypes.SetTextureFlipbook, CutsceneActionTypes.SetParticleParameter,
         ];
 
         foreach (string type in ActionTypes)
