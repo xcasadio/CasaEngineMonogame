@@ -47,7 +47,7 @@ Tailles : S petite, M moyenne, L grande.
     En Debug : 3,6 ms et 8,4 ms. Les octets viennent du dessin (`Update` n'alloue rien) et ne viennent pas des fils. En Debug, à 60 nœuds, des coins droits à la place des coins arrondis font passer de 238 576 à 58 864 octets et de 8,4 à 6,3 ms : le dessin d'un bord arrondi de MGUI (`MGBoxGeometryBuilder.Build`) reconstruit ses tableaux à chaque image. Les 59 Ko restants sont dans le dessin ordinaire des éléments de MGUI. Après un zoom avant (25 nœuds visibles sur 30), le coût baisse : seuls les nœuds visibles comptent.
   - Fonctionne : zoom à la molette, déplacement au bouton du milieu, tirage d'un fil vers le vide avec palette filtrée par type, palette au clic droit et création d'un nœud, suppression, annulation avec Ctrl+Z.
   - Défauts relevés :
-    - Ctrl+Z avec le graphe sous le clavier annule dans le graphe **et** dans l'historique de l'éditeur : un renommage d'entité fait avant a été défait par la même frappe. L'éditeur lit le clavier à chaque image (`TryReadHistoryShortcut`, `CasaEngine.Editor/GameEditor.cs`) sans savoir que le graphe a pris la frappe. Défaut localisé, à corriger avec 3.2, où le graphe prend l'historique de l'éditeur.
+    - Ctrl+Z avec le graphe sous le clavier annule dans le graphe **et** dans l'historique de l'éditeur : un renommage d'entité fait avant a été défait par la même frappe. L'éditeur lit le clavier à chaque image (`TryGetHistoryShortcut`, `CasaEngine.Editor/GameEditor.cs`) sans savoir que le graphe a pris la frappe. Défaut localisé, à corriger avec 3.2, où le graphe prend l'historique de l'éditeur.
     - Avec le thème de l'éditeur, la grille et les fils sont d'un blanc très vif, et les fils qui remontent font de larges boucles.
   - Lecture du code : les quatre points de D11 sont confirmés (règles de types instanciées en dur, historique propre au contrôle, aucune commande de propriété de nœud).
   - Effet sur l'étape 3 : aucun défaut de conception vu ; le budget de D12 n'est pas tenu, la décision est dans « Points ouverts ».
@@ -131,6 +131,7 @@ Tailles : S petite, M moyenne, L grande.
 - [ ] ⏳ 3.2 (L) Ouvrir, créer et enregistrer un graphe comme document : palette des 20 nœuds, commentaires, copier-coller, historique de l'éditeur, question à la fermeture, lecture seule (D11).
   - Dépend de : 3.1.
   - Fichiers : `CasaEngine.Editor/Controls/MaterialGraphPanel.cs` et `GameEditor.MaterialGraph.cs`, nouveaux ; menu du Content Browser.
+  - Ctrl+Z, voir O1 : le graphe ne doit annuler que dans son document ; test rouge d'abord, vert après.
   - Tests : scénario « Annulation du graphe » pour chaque geste ; raccourcis de l'éditeur non pris ; deux graphes ouverts ; ouvrir sans modifier n'écrit rien.
   - Documentation : nouveau guide `material-graph-editor.md` dans `docs/editor/`, index ; `docs/editor/graph_node_architecture_recommendation.md` et ses notes.
   - Commit : `feat(editor): edit material graphs`
@@ -178,7 +179,12 @@ Plan approuvé le 2027-01-01, avec ces quatre réponses :
 
 ## Points ouverts
 
-- O1 (0.3, D12) : `MGGraphView` alloue environ 4 Ko par nœud visible et par image, et coûte environ 2 ms pour 30 nœuds, 4 ms pour 60 (Release). Le seuil de D12 (0 octet, 2 ms) est dépassé ; le coût est dans le dessin général de MGUI (bords arrondis surtout), pas dans la conception du graphe. Au choix de l'auteur : (a) ajouter avant 3.2 une tâche MGUI qui met en cache la géométrie des bords arrondis, puis remesurer ; (b) accepter ce coût pour un panneau d'édition et relever le seuil ; (c) autre. Les étapes 1 et 2 ne sont pas bloquées (D12).
+- O1 (0.3, D12) : `MGGraphView` alloue 3 960 octets par nœud visible et par image au repos (à 30 comme à 60 nœuds), et coûte environ 2 ms pour 30 nœuds, 4 ms pour 60 (Release, moyenne). Le seuil de D12 (0 octet, 2 ms) est dépassé.
+  - Cause, à la lecture (relecture du 2027-01-02, non confirmée par une mesure) : `MGBoxGeometryBuilder.Build` a déjà un cache ; ce sont `BuildInteriorFillGeometry`, sans cache, appelé à chaque image pour le fond, la couche du dessus et la découpe arrondie d'un nœud, la copie des points de cette découpe, et deux pinceaux créés par `MGRectangle.DrawSelf` pour les pastilles. Le texte de l'essai ci-dessus, qui accuse `Build`, est faux.
+  - À confirmer aussi : le cache global de `Build` n'a pas de limite et sa clé contient la position ; déplacer la vue y ajouterait des entrées sans fin (`CachedGeometryCount` à mesurer pendant un déplacement). À corriger avant 3.2 quelle que soit la réponse.
+  - Avis du relecteur (`E:/temp-ai/CasaEngineMonogame/revue-material-graph-etape0-2027-01-02.md`) : (a), une tâche MGUI avant 3.2 qui garde dans l'élément la forme intérieure et la découpe arrondie, ne calcule rien quand le pinceau est nul, dessine le bord de `MGRectangle` sans créer de pinceau et limite le cache global ; garder 0 octet comme but, relever le temps à 4 ms pour 60 nœuds et garder 2 ms pour 30 ; remesurer en Release. La suppression des allocations ne suffira sans doute pas à ramener 60 nœuds à 2 ms.
+  - Au choix de l'auteur : (a) ce correctif ; (b) accepter le coût et relever les seuils ; (c) autre. Aucun code MGUI avant sa réponse ; 0.3 et 3.1 restent bloquées. Les étapes 1 et 2 ne sont pas bloquées (D12).
+  - Pour 3.2, quelle que soit la réponse : Ctrl+Z avec le graphe sous le clavier annule aussi dans l'éditeur (`TryGetHistoryShortcut`, `CasaEngine.Editor/GameEditor.cs`). Commencer par un test rouge.
 
 ## Workflow follow-up
 

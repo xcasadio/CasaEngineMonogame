@@ -77,7 +77,7 @@ Le gabarit et les fichiers communs (`Macros.fxh`, `Fog.fxh`…) sont des ressour
 
 - Les calculs du graphe se font en couleurs d'affichage, comme `UnlitTexture.fx`. Le gabarit décode à la fin (`ColorPipeline.fxh`). Une émission au-dessus de 1 suit la loi d'ADR-0397 : la teinte est décodée, l'intensité reste un facteur.
 - Sortie : `Color + Emissive`, puis brouillard. En Additive, le brouillard mène vers le noir.
-- Masked découpe sous 0,5. Transparent utilise `NonPremultiplied`. Transparent et Additive lisent la profondeur sans l'écrire.
+- Masked découpe sous 0,5 sur `OpacityMask × Alpha`, comme `UnlitTexture.fx`, qui multiplie par `Alpha` avant de couper. Baisser `Alpha` sur un matériau Masked ne le rend donc pas transparent : il se troue, et disparaît quand le produit passe sous 0,5. Transparent utilise `NonPremultiplied`. Transparent et Additive lisent la profondeur sans l'écrire.
 - **Groupe teinté** (ADR-0436) : le moteur teinte le facteur de couleur, pas la texture. Un graphe n'a pas de facteur séparé. Règle : `Color × lerp(1, teinte, quantité)`. Elle est identique à `UnlitTexture` quand la teinte du matériau est blanche, et différente sinon. Limite documentée.
 - Techniques : le nom canonique du mode (`Opaque`, `AlphaTest` ou `Transparent`), plus la variante `_VertexColor` si le nœud Vertex Color sert. Donc **un ou deux programmes par graphe**.
 - `Time` est `World.ScaledTime` converti en `float`. Dans l'éditeur hors Play, il est figé dans le monde, comme le défilement des UV. L'aperçu de matériau ne fait pas avancer son monde aujourd'hui (`PreviewWorldDriver.cs:17`, mode `Manual`) : il le fera pour ces matériaux (tâche 1.4). Après dix heures de jeu, sa précision est d'environ 4 ms.
