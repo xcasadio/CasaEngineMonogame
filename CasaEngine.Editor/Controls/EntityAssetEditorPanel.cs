@@ -150,6 +150,12 @@ public sealed class EntityAssetEditorPanel : IDisposable
             return false;
         }
 
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out string followError))
+        {
+            Logs.WriteWarning(followError);
+            return false;
+        }
+
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, _loadedRelativePath);
         if (!TryLoadAsset(fullPath, out var entity, out string error))
         {

@@ -294,6 +294,12 @@ internal sealed class TextureAssetDocumentPanel : IDisposable
             return false;
         }
 
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out string followError))
+        {
+            SetStatus(followError);
+            return false;
+        }
+
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, _loadedRelativePath);
         if (!TryLoadAsset(fullPath, out TextureAssetDocument document, out string error))
         {

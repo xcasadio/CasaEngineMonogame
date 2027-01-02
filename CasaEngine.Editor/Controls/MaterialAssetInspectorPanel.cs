@@ -248,6 +248,15 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
             return false;
         }
 
+        if (!OpenAssetFile.TryFollow(_loadedCatalogId, ref _loadedRelativePath, out string followError))
+        {
+            if (_statusText != null)
+            {
+                _statusText.Text = FTTokenizer.EscapeMarkdown(followError);
+            }
+            return false;
+        }
+
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, _loadedRelativePath);
         if (!TryLoadMaterialAsset(fullPath, out var materialAsset))
         {

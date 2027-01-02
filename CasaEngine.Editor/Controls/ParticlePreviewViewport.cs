@@ -534,7 +534,7 @@ internal sealed class ParticlePreviewViewport : ITimelineTransport, IDisposable
         if (canEmit && ParticlePreviewOpening.TryFindFirstFrame(runtime, _ => AdvanceStep(), out step))
         {
             PausePreview();
-            SetStatusMessage($"First visible particles at {PreviewSeconds:0.00} s.");
+            SetStatusMessage(string.Create(CultureInfo.InvariantCulture, $"First visible particles at {PreviewSeconds:0.00} s."));
             UpdateMetrics();
             return;
         }

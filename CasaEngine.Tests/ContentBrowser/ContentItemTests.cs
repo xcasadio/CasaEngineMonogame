@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using CasaEngine.Editor.ContentBrowser;
 using CasaEngine.Editor.ContentBrowser.Models;
 using Xunit;
@@ -8,6 +9,24 @@ namespace CasaEngine.Tests.ContentBrowser;
 
 public class ContentItemTests
 {
+    [Fact]
+    public void FormatSize_WritesADecimalPoint_WhateverTheCultureOfTheMachine()
+    {
+        CultureInfo previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+        try
+        {
+            Assert.Equal("1.5 KB", ContentItemDisplay.FormatSize(1536));
+            Assert.Equal("1.5 MB", ContentItemDisplay.FormatSize(1536 * 1024));
+            Assert.Equal("1.5 GB", ContentItemDisplay.FormatSize(1536L * 1024 * 1024));
+            Assert.Equal("12 B", ContentItemDisplay.FormatSize(12));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
     [Fact]
     public void Constructor_DeducesModelTypeFromExtension()
     {

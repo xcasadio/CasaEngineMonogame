@@ -12,6 +12,7 @@ using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Tests.ContentBrowser;
 using MGUI.Core.UI;
 using Newtonsoft.Json.Linq;
@@ -45,6 +46,8 @@ public sealed class OpenAssetPathFollowTests : IDisposable
     private readonly string _projectDirectory = Path.Combine(Path.GetTempPath(), "casa-open-asset-path-" + Guid.NewGuid().ToString("N"));
     private readonly Guid _assetId = Guid.NewGuid();
     private IDisposable? _panel;
+    private Func<bool>? _reload;
+    private Func<string?>? _loadedPath;
 
     public OpenAssetPathFollowTests()
     {
@@ -118,6 +121,53 @@ public sealed class OpenAssetPathFollowTests : IDisposable
         Assert.False(File.Exists(path));
     }
 
+    [Theory]
+    [InlineData("animation2d")]
+    [InlineData("material")]
+    [InlineData("particle")]
+    [InlineData("sound")]
+    [InlineData("staticModel")]
+    [InlineData("texture")]
+    [InlineData("textureFlipbooks")]
+    [InlineData("vfx")]
+    public void A_Moved_Asset_Is_Reloaded_From_Its_New_Path_Before_Any_Save(string extension)
+    {
+        // The animation loader only reads its own file extension.
+        string fileExtension = extension == "animation2d" ? "anim2d" : extension;
+        string oldPath = Path.Combine(_projectDirectory, "a." + fileExtension);
+        string newPath = Path.Combine(_projectDirectory, "a_2." + fileExtension);
+        var save = Open(extension, "a." + fileExtension, oldPath);
+        var (saved, error) = save();
+        Assert.True(saved, error);
+
+        // What the content browser does on a rename; another file then takes the old name.
+        File.Move(oldPath, newPath);
+        AssetCatalog.RemoveInternal(_assetId, out _);
+        AssetCatalog.AddInternal(Guid.NewGuid(), "other", "a." + fileExtension);
+        AssetCatalog.AddInternal(_assetId, "a", "a_2." + fileExtension);
+        File.WriteAllText(oldPath, "another file");
+
+        Assert.True(_reload!());
+        Assert.Equal("a_2." + fileExtension, _loadedPath!());
+    }
+
+    [Fact]
+    public void A_Reload_Refused_For_Unsaved_Changes_Says_So()
+    {
+        string path = Path.Combine(_projectDirectory, "a.particle");
+        AssetCatalog.AddInternal(_assetId, "a", "a.particle");
+        var harness = ContentBrowserViewTestHarness.Create(900, 900);
+        var panel = new ParticleAssetInspectorPanel(harness.Window);
+        _panel = panel;
+        panel.CreateContent();
+        panel.LoadAsset(new ParticleEffectAsset { Name = "Fire", Emitters = { new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Flame" } } }, path);
+        Assert.True(panel.TryApplyPropertyValue("emitter0.duration", "0.25", out string error), error);
+
+        panel.ReloadLoadedAsset();
+
+        Assert.Contains("Unsaved changes kept", panel.StatusMessage);
+    }
+
     /// <summary>Opens a document of the kind on <paramref name="path"/>, listed in the catalog, and returns its save.</summary>
     private Func<(bool, string?)> Open(string extension, string relativePath, string path)
     {
@@ -133,6 +183,8 @@ public sealed class OpenAssetPathFollowTests : IDisposable
                 panel.SetHistoryContextId(ContextId);
                 panel.CreateInspectorContent();
                 panel.LoadAsset(new Animation2dData { Name = "walk" }, path);
+                _reload = () => panel.ReloadFromDisk();
+                _loadedPath = () => panel.LoadedRelativePath;
                 return () => (panel.TrySaveLoadedAsset(out var error, force: true), error);
             }
 
@@ -164,6 +216,8 @@ public sealed class OpenAssetPathFollowTests : IDisposable
                 var panel = new MaterialAssetInspectorPanel(window);
                 panel.CreateContent();
                 panel.LoadAsset(new MaterialAsset("lit-diffuse") { Name = "Brick" }, path);
+                _reload = () => panel.ReloadFromDisk();
+                _loadedPath = () => panel.LoadedRelativePath;
                 return () => (panel.TrySaveLoadedAsset(out var error, force: true), error);
             }
 
@@ -173,6 +227,8 @@ public sealed class OpenAssetPathFollowTests : IDisposable
                 _panel = panel;
                 panel.CreateContent();
                 panel.LoadAsset(new ParticleEffectAsset { Name = "Fire", Emitters = { new ParticleEmitterDefinition { Modules = { new RateModule() }, Name = "Flame" } } }, path);
+                _reload = () => panel.ReloadFromDisk();
+                _loadedPath = () => panel.LoadedRelativePath;
                 return () => (panel.TrySaveLoadedAsset(out var error, force: true), error);
             }
 
@@ -180,6 +236,8 @@ public sealed class OpenAssetPathFollowTests : IDisposable
             {
                 var panel = new SoundAssetInspectorPanel(window);
                 panel.LoadAsset(new SoundAsset { Name = "step", AudioFileAssetId = Guid.NewGuid() }, path);
+                _reload = () => panel.ReloadFromDisk();
+                _loadedPath = () => panel.LoadedRelativePath;
                 return () => (panel.TrySaveLoadedAsset(out var error), error);
             }
 
@@ -193,6 +251,8 @@ public sealed class OpenAssetPathFollowTests : IDisposable
                 panel.SetHistoryContextId(ContextId);
                 panel.CreateInspectorContent();
                 panel.LoadAsset(document, path);
+                _reload = () => panel.ReloadFromDisk();
+                _loadedPath = () => panel.LoadedRelativePath;
                 return () => (panel.TrySaveLoadedAsset(out var error), error);
             }
 
@@ -222,6 +282,18 @@ public sealed class OpenAssetPathFollowTests : IDisposable
                 panel.SetHistoryContextId(ContextId);
                 panel.CreateInspectorContent();
                 panel.LoadAsset(document, path);
+                _reload = () => panel.ReloadFromDisk();
+                _loadedPath = () => panel.LoadedRelativePath;
+                return () => (panel.TrySaveLoadedAsset(out var error), error);
+            }
+
+            case "textureFlipbooks":
+            {
+                var asset = new TextureFlipbooksAsset { Name = "face" };
+                var panel = new TextureFlipbooksAssetInspectorPanel(window);
+                panel.LoadAsset(asset, path);
+                _reload = () => panel.ReloadFromDisk();
+                _loadedPath = () => panel.LoadedRelativePath;
                 return () => (panel.TrySaveLoadedAsset(out var error), error);
             }
 
@@ -232,6 +304,8 @@ public sealed class OpenAssetPathFollowTests : IDisposable
                 panel.SetHistoryContextId(ContextId);
                 panel.CreateInspectorContent();
                 panel.LoadAsset(new VisualEffectAsset { Name = "impact", DurationSeconds = 1.0 }, path);
+                _reload = () => panel.ReloadFromDisk();
+                _loadedPath = () => panel.LoadedRelativePath;
                 return () => (panel.TrySaveLoadedAsset(out var error), error);
             }
         }
