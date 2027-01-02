@@ -70,7 +70,11 @@ public sealed class MaterialGraphSampleTests : IDisposable
             var source = name == "Shield" ? MaterialGraphSamples.Shield() : MaterialGraphSamples.Dissolve();
             source.ShaderAssetId = Guid.Parse(effectId);
             source.DefinitionAssetId = Guid.Parse(definitionId);
-            LayOut(source);
+            // The shield places its own nodes.
+            if (name != "Shield")
+            {
+                LayOut(source);
+            }
             File.WriteAllText(path + ".materialgraph", MaterialGraphJsonSerializer.Save(source));
         }
 
