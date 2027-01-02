@@ -116,10 +116,11 @@ Relecture : `revue-particle-module-stack-phase2-2027-01-02.md`.
   - Validation : chaque ancien membre public a une ligne et chaque nouveau nom existe dans le code ; `python -I Tools/check_docs.py --strict`, `openspec validate add-particle-module-stack --strict`.
   - Commit : `docs(particles): describe the module stack`
   - Résultat (2027-01-02) : les documents avaient suivi les phases 1 et 2 ; restaient les notes de conception (réduites à ce qui n’existe pas), le guide du moteur (pile et démo), la table des membres (`ClearMeshRotation` ajouté) et les captures : document `Sparks` et préréglage du tutoriel refaits, capture de la pile ajoutée. `check_docs --strict` et `openspec validate --strict` sans écart.
-- [ ] ⏳ 3.3 Jouer l'essai : ouvrir un ancien effet de version 2 et un de version 3, les enregistrer et comparer leur image ; ajouter, couper, déplacer, annuler, enregistrer, relire, voir en jeu. Comparer les images d'anciens effets avant et après. Relecture indépendante et suite complète par groupes sous le chien de garde.
+- [ ] 🧪 3.3 Jouer l'essai : ouvrir un ancien effet de version 2 et un de version 3, les enregistrer et comparer leur image ; ajouter, couper, déplacer, annuler, enregistrer, relire, voir en jeu. Comparer les images d'anciens effets avant et après. Relecture indépendante et suite complète par groupes sous le chien de garde.
   - Dépend de : 3.2.
   - Validation : captures et compte rendu pour l'auteur.
   - Commit : `docs(openspec): record the trial of the particle module stack`
+  - Résultat (2027-01-02) : essai joué, compte rendu et images dans `E:/temp-ai/CasaEngineMonogame/particle-stack-essai-2027-01-02/`. Six anciens effets (versions 1 à 3) : 0 pixel différent entre `main` et la branche ; un fichier de version 2 et un de version 3 enregistrés en version 11 donnent la même image ; ajout, déplacement, coupure, annulation, enregistrement et réouverture conformes. Les deux solutions compilent sans erreur. **Restent** : la relecture indépendante et la suite complète par groupes (demandées au coordinateur ; les règles du lot excluent la suite complète dans les tâches).
 
 ## Points ouverts
 
