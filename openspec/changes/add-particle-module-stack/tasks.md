@@ -78,10 +78,11 @@ Relecture : `revue-particle-module-stack-phase1-2027-01-02.md`. Le défaut 4 (l'
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Montrer la pile dans l'Inspector et System Overview, avec toutes les actions et une ligne par réglage ; timeline avec plusieurs modules `bursts` ; préréglages.
+- [x] ✅ 2.1 Montrer la pile dans l'Inspector et System Overview, avec toutes les actions et une ligne par réglage ; timeline avec plusieurs modules `bursts` ; préréglages.
   - Dépend de : 1.6.
   - Fichiers : `ParticleAssetInspectorPanel.cs`, `SystemOverviewCanvas.cs`, `ParticleTimelinePanel.cs`, `ParticleTimelineProjection.cs`, `ParticleEmitterPresets.cs`.
   - Validation : tests de chaque action, de son annulation, de l'enregistrement et de la sélection ; un fichier de version 2 et un de version 3 ouverts puis enregistrés par le panneau gardent leurs empreintes, et ouverts seulement gardent leurs octets ; éditeur lancé et capturé sur une copie de projet.
+  - Résultat (2027-01-02) : pile montrée et modifiée dans System Overview et l'Inspector, une piste par module `bursts`, avertissement en ligne d'état ; écarts notés dans `design.md`. Tests ciblés : 92 sur les panneaux et 3243 sur les particules, effets et inspecteurs avant les dernières retouches d'aspect. Éditeur lancé sur une copie de `SampleProject` et piloté par rejeu d'entrées. Les préréglages n'ont pas changé.
   - Commit : `feat(editor): edit the module stack of a particle emitter`
 - [ ] ⏳ 2.2 Mettre les commandes à distance sur la pile et retirer les clés courtes, options de démarrage comprises.
   - Dépend de : 2.1.

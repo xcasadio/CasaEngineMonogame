@@ -122,6 +122,16 @@ Dans l'Inspector et System Overview, chaque module a une case, et les boutons **
 
 Commandes : `particle.get` rend la pile ; `particle.add_module`, `particle.remove_module`, `particle.move_module` ; `particle.set_property` prend `emitter0.modules[3].rate`, `enabled` compris.
 
+#### Écarts à la maquette, à confirmer par l'auteur (tâche 2.1)
+
+Décidés par le coordinateur, l'auteur les juge sur les captures `particules-pile-*.png` :
+
+1. L'Inspector garde ses lignes standard : une plage tient en deux lignes Min et Max, un vecteur en un champ par axe, une courbe ou un dégradé dans son éditeur à même la ligne (la maquette les montre en champs compacts et en bouton **Curve…**).
+2. Retirer ou couper un module dont autre chose dépend n'est pas bloqué : la ligne d'état le dit. Aujourd'hui, c'est **Ground Collision** avec une règle de sous-émetteur **Contact** ; les paramètres d'effet suivront avec leur changement.
+3. Sans sélection, l'Inspector montre la racine : nom, graine, **Add Emitter** et problèmes, sous les mesures de l'aperçu.
+
+Écarts d'implémentation, constatés dans l'éditeur : les quatre boutons d'un module tiennent sur deux lignes à la largeur par défaut de l'Inspector ; le menu **Add Module** écrit son titre comme une entrée et grise par le texte ce qui ne peut pas être choisi.
+
 ### D7. Plugins
 
 La liste des types est fermée pour l'instant. Le calcul par passe est le point où un plugin se brancherait, mais ouvrir ce contrat oblige à le figer, à garder un module dont le plugin manque et à gérer son rechargement. À décider après l'usage de la pile.

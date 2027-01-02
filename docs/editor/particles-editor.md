@@ -2,13 +2,13 @@
 
 > **Status:** Implemented
 > **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warnings of an effect that does not open against `a20a6f7f0` + this change; the loop of a particle component against `3ecfed651` + this change (tests); the disabled emitter against `c2f9c54ca` + this change (tests); Always Visible against `31d5ba755` + this change (tests)
-> **Verification:** code, manual check missing
+> **Verification:** code, tests, editor (the module stack), manual check missing
 > **Summary:** The document of a `.particle` asset: a live preview of the effect, played from the bar of the particle timeline, and a "Particle Inspector" to edit its emitters, bursts, curves and gradients, with undo, redo and save. The guide also covers asset creation, putting an effect on an entity, and the `particle.*` remote commands.
-> **Code:** `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/ParticleEmitterPresets.cs`, `CasaEngine.Editor/Controls/ParticlePreviewViewport.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorParticleOverlayCollector.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorParticleWireOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/ParticleSceneThumbnailRenderer.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `CasaEngine.EditorServices/Particles/EditorParticleSystemComponentService.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenParticleAsset`, `CreateParticleAssetInFolder`, `SaveDirtyParticleInspectors`, `TrySaveParticleDocument`), `CasaEngine.Editor/GameEditor.Remote.cs` (`CreateParticleAsset`), `CasaEngine.Editor/Controls/EntitiesPanel.cs` and `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`DropParticleAssetOnEntity`)
+> **Code:** `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.Modules.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.Overview.cs`, `CasaEngine.Editor/Controls/SystemOverviewCanvas.cs`, `CasaEngine.EditorServices/Particles/EmitterModuleStackEditing.cs`, `CasaEngine.Editor/ParticleEmitterPresets.cs`, `CasaEngine.Editor/Controls/ParticlePreviewViewport.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorParticleOverlayCollector.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorParticleWireOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/ParticleSceneThumbnailRenderer.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `CasaEngine.EditorServices/Particles/EditorParticleSystemComponentService.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenParticleAsset`, `CreateParticleAssetInFolder`, `SaveDirtyParticleInspectors`, `TrySaveParticleDocument`), `CasaEngine.Editor/GameEditor.Remote.cs` (`CreateParticleAsset`), `CasaEngine.Editor/Controls/EntitiesPanel.cs` and `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`DropParticleAssetOnEntity`)
 
 ## Objective
 
-Make a particle effect without leaving the editor. An effect is a list of emitters. Each emitter says when particles are born (a rate, bursts), where (a shape), with which starting values, how they change over their life (curves and gradients) and how they are drawn (texture, blend mode, flipbook). The tool plays the effect in a preview, lets you change these values and keeps the changes in the editor history until you save. What the fields mean at runtime, and the `.particle` format, are in the [engine guide](../engine/particles.md).
+Make a particle effect without leaving the editor. An effect is a list of emitters. Each emitter is a stack of modules, which say when particles are born (a rate, bursts), where (a shape), with which starting values, how they change over their life (forces, curves, gradients) and how they are drawn (texture, blend mode, flipbook, ribbon). The tool plays the effect in a preview, lets you change these values and keeps the changes in the editor history until you save. What the modules mean at runtime, and the `.particle` format, are in the [engine guide](../engine/particles.md).
 
 ## Prerequisites
 
@@ -28,12 +28,14 @@ Make a particle effect without leaving the editor. An effect is a list of emitte
 
 The effect opens as a document tab in the central dock group, next to **World Viewport**. The tab is titled with the name of the asset, followed by ` *` when the document is modified (`GameEditor.GetParticleDocumentTitle`).
 
+The **System Overview** shows each emitter as its stack, in the sections **Emission**, **Birth**, **Update** (with the groups Forces, Move, After the move and Look) and **Drawing**. A module has a check box that switches it off and on, its name (numbered when repeated: `Size over Life 2`) and a few words about its settings. Particle, Move and Draw are part of every emitter: a dot instead of a check box, "always there". **+ Add Module**, at the right of a section, opens the modules of that section; one that cannot be added is dimmed with the reason ("already in the emitter", "needs World space"). Click an emitter header or a module row to show it in the Inspector.
+
 - Central tab: the button **Frame effect**, a preview status line (empty while the preview plays or pauses), and a 3D view of the preview world (`ParticlePreviewViewport.CreateViewportToolbar`). The view is the standard editor viewport. Next to it the tab has the **System Overview** of the emitters (`ParticleAssetInspectorPanel.CreateWorkspaceContent`).
 - Right side, **Inspector** tab: the Particle Inspector (`ParticleAssetInspectorPanel.CreateContent`), top to bottom:
   - the name of the effect in bold, then `Source: <relative path>` and `Id: <guid>  Version: <n>`, then a status line (`Modified` while the asset has unsaved changes, or the result of the last action);
   - the buttons **Save** and **Reload**;
   - the preview details: a metrics text (`Alive`, `Dead`, `Emit/Kill`, `Max`) and the **Background** list;
-  - a search box and the inspector tree with the categories **Asset**, **Emitters (n)** and **Problems**. The problems of the preview are listed in **Problems** only.
+  - a search box and the inspector tree. It shows what is selected: with nothing (or the effect itself) selected, the categories **Asset**, **Emitters (n)** (with **Add Emitter**) and **Problems**; with an emitter selected, that emitter; with a module, that module. The problems of the preview are listed in **Problems** only.
 - Left side: the **Hierarchy** tab lists the emitters of the effect; the **Toolbox** tab shows only a text.
 - A **Particle Timeline** tool panel goes with the tab and comes to the front when the asset is opened; its [playback bar](timeline-playback.md) drives the preview. System Overview, the timeline, the seeking transport and **Frame effect** are described in [particle-system-features.md](../engine/particle-system-features.md#editor).
 
@@ -64,9 +66,14 @@ In a world, a selected entity (or a selected particle component) with an effect 
 | **Save** | Inspector, under the status | Writes the asset when it is modified (see "Saving"). |
 | **Reload** | Inspector, under the status | Reads the file again into the panel. Refused while the panel holds unsaved changes: the status then ends as "Unable to reload particle asset.". |
 | **Add Emitter** | **Emitters** category | Appends an emitter named `Emitter <n>` with the default values of a new emitter. |
-| **Move up**, **Move down** | Top of each emitter group | Changes the order of the emitters. |
-| **Remove** | Top of each emitter group | Removes that emitter. |
-| **Add Burst** | **Bursts (n)** group of an emitter | Appends a burst with the default values of `ParticleBurst`. |
+| **Move up**, **Move down** | Top of an emitter | Changes the order of the emitters. |
+| **Remove** | Top of an emitter | Removes that emitter. |
+| **+ Add Module** | Section header of System Overview | Adds the module after the last one of its group and selects it. |
+| Check box of a module | System Overview, or **Enabled** in the Inspector | Switches the module off or on; it keeps its settings. |
+| **Move up**, **Move down** | Top of a module | Moves the module within its group. The forces act in the order of the stack, and the other actions keep their relative order. |
+| **Duplicate** | Top of a module | Adds a copy after it, for the types an emitter may hold several times. |
+| **Remove** | Top of a module | Removes the module. |
+| **Add Burst** | **Bursts (n)** group of a bursts module | Appends a burst with the default values of `ParticleBurst`. An emitter may hold several bursts modules; the timeline has one track for each. |
 | **Remove** | End of each burst group | Removes that burst. |
 | **Add Key** | Toolbar of a curve | Appends a key at time 1 whose value is the value of the last key (1 when there is none). |
 | **Constant**, **Fade In**, **Fade Out**, **Bell**, **Pulse**, **Ease Out**, **Pop**, **Reset** | Toolbar of a curve | Replaces the curve by a preset. **Reset** gives the same constant 1 as **Constant**. |
@@ -97,54 +104,46 @@ Numbers typed or stepped are brought back into their range. The column "History 
 | Name | Name | text; an empty text becomes "Particle Effect" |
 | Seed | Seed | integer, 0 or more |
 
-**Emitters category.** One group per emitter, titled `<n>. <emitter name>`.
+**Emitter** (an emitter selected).
 
 | Row label | History label | Type and range |
 |---|---|---|
 | Emitter Name | Emitter Name | text |
 | Enabled | Enabled | check box |
 | Duration | Duration | float, 0.01 to 3600 |
+| Start Delay | Start Delay | float, 0 or more (seconds) |
 | Looping | Looping | check box |
 | Max Particles | Max Particles | integer, 1 to 100000 |
-| Rate | Rate | float, 0 to 100000 (particles per second) |
-| Shape | Shape | list: `Point`, `Circle`, `Box`, `Sphere`, `Cone` |
-| Lifetime Min, Lifetime Max | Lifetime Min, Lifetime Max | float, 0.001 to 3600 (seconds) |
-| Speed Min, Speed Max | Speed Min, Speed Max | float, 0 to 100000 |
-| Size Min, Size Max | Size Min, Size Max | two floats (X, Y), each 0 to 100000 |
-| Color | Color | one colour; it replaces the start gradient by a constant gradient of that colour. The row shows the colour of the gradient at time 0. |
-| Texture | Texture | selector of the texture assets of the catalog; the reset button clears it |
-| Blend | Blend | list: `Alpha`, `Additive`, `Multiply`, `Subtractive` |
-| Flipbook Columns, Flipbook Rows | same | integer, 1 to 64 |
-| Flipbook Frames | Flipbook Frames | integer, 1 to 4096 |
-| Random Frame | Random Frame | check box |
-| Flipbook FPS | Flipbook FPS | float, 0 to 240 |
-| Bursts (n) group, per burst (group `Burst <n>`): Time | Burst <n> Time | float, 0 up to the duration of the emitter; step 0.05 |
-| Bursts, per burst: Min, Max | Burst <n> Min, Burst <n> Max | integer, 0 to 100000 |
-| Flipbook Curve, Size Curve, Alpha Curve, Velocity Curve | same | curve editor: keys with **T** (0 to 1) and **V** (-100000 to 100000) |
-| Start Gradient, Color Lifetime | same | gradient editor: colour keys (**T** 0 to 1, an HDR colour with an intensity, see [particle-system-features.md](../engine/particle-system-features.md#hdr-colour)) and alpha keys (**T** 0 to 1, **A** 0 to 1) |
+| Simulation Space | Simulation Space | `Local` or `World` |
 
-A burst fires at its **Time** in seconds from the start of the emitter's cycle, as the runtime reads it.
+Its **Sub Emitters** group lists the event rules (see [particle-system-features.md](../engine/particle-system-features.md#editor)).
 
-The tables above do not list every row. The Inspector also has rows for the start delay, shape arc, rotation and direction, added start velocity, uniform size, discrete grids, damping, gravity, **Simulation Space**, **Forces**, collision, sub-emitters, **Render Mode**, static model and [mesh rotation](../engine/particle-system-features.md#mesh-rotation) (shown in Mesh mode), the length and end colours of a [stretched billboard](../engine/particle-system-features.md#stretched-billboards) (shown in StretchedBillboard mode), **Trail**, flipbook rows, flip probabilities, camera offset and billboard pivot; see [particle-system-features.md](../engine/particle-system-features.md#editor).
+**Module** (a module selected). Under the name of the module: **Move up**, **Move down**, **Duplicate** and **Remove** on two lines, and **Enabled** (the three fixed modules show "Part of every emitter." instead), then one row per setting of the module type, with the label and unit of the type. A range has a `Min` and a `Max` row; a vector has one field per axis; a curve or a gradient has its editor as a group across the row. Rows that the current mode does not read are hidden (the stretch rows outside `StretchedBillboard`, the mesh rows outside `Mesh`, the ribbon's width axis outside the `Axis` alignment). The modules and their settings are described in the [engine guide](../engine/particle-system-features.md).
+
+- **Color**, on the Particle module, replaces the start gradient by a constant gradient of that colour and shows the colour of the gradient at time 0.
+- A burst has **Time** (0 up to the duration of the emitter, step 0.05), **Min** and **Max** (0 to 100000). It fires at its **Time** in seconds from the start of the emitter's cycle.
+- A gradient has colour keys (**T** 0 to 1, an HDR colour with an intensity, see [particle-system-features.md](../engine/particle-system-features.md#hdr-colour)) and alpha keys (**T** and **A** 0 to 1); a curve has keys with **T** (0 to 1) and **V**.
+
+Removing or switching off a module that something else depends on is not blocked; the status line says what stops working. Today that is the **Ground Collision** of an emitter with a **Contact** sub-emitter rule.
 
 ### Forces
 
-The **Forces** group of an emitter lists its [forces](../engine/particle-system-features.md#forces). **Add Force** adds an attraction; **Type** changes what it does, and the rows below show only what the type reads, with the unit of the strength. **Move up**, **Move down** and **Remove** change the list. While a force or one of its rows is selected, the preview draws its centre, its axis with an arrow at the tip and, for a vortex or an orbit, a circle with arrows in the direction of the turn. A [Directional](../engine/particle-system-features.md#directional-force) force has **Space** and **Direction** instead of a centre, and its mark is one arrow from the emitter, the way it pushes. The marks keep their size on the screen and never appear in a thumbnail.
+Each [force](../engine/particle-system-features.md#forces) is a module of its own (Attraction, Vortex, Directional, Orbit, Radial, besides Gravity and Drag). While a force or one of its rows is selected, the preview draws its centre, its axis with an arrow at the tip and, for a vortex or an orbit, a circle with arrows in the direction of the turn. A [Directional](../engine/particle-system-features.md#directional-force) force has **Space** and **Direction** instead of a centre, and its mark is one arrow from the emitter, the way it pushes. The marks keep their size on the screen and never appear in a thumbnail.
 
-### Trail
+### Ribbon
 
-**Enabled** in the **Trail** group gives each particle a [ribbon](../engine/particle-system-features.md#ribbons); turning it off removes the module. The rows below set its lifetime, points, width, colour, texture, side and jitter; **Width Axis** shows with the **Axis** alignment only. **Smoothing** draws a curve through the points and shows **Max Segment Length** and **Max Subdivisions**. **Total Points** is the number of ribbons times **Max Points**, and times **Max Subdivisions** with smoothing, in error above 65,536: lower one of them or **Max Particles**. A new trail on an emitter with many particles starts with fewer points, to stay under that limit. When a ribbon loses points before their lifetime, the preview figures say "Trails are shortened by their Max Points".
+The **Ribbon** module gives each particle a [ribbon](../engine/particle-system-features.md#ribbons). **Smoothing** draws a curve through the points and shows **Max Segment Length** and **Max Subdivisions**. **Total Points** is the number of ribbons times **Max Points**, and times **Max Subdivisions** with smoothing, in error above 65,536: lower one of them or **Max Particles**. A new ribbon on an emitter with many particles starts with fewer points, to stay under that limit. When a ribbon loses points before their lifetime, the preview figures say "Trails are shortened by their Max Points".
 
-**Not editable in this tool.** The drag, the shape radius, angle, size and shell option, the initial rotation and angular velocity, the sort mode, depth options, render queue, layer and the "always visible" flag have no row. They are kept as they are when the asset is saved, and a preset sets some of them. `particle.set_property` accepts only the keys `particle.get` lists, and that list has no key for most of the newer rows (the simulation space has one, `simulationspace`, also spelt `simulation_space`; D16, see [the review](../audits/retrodoc-review-particles.md)).
+**Remote keys.** `particle.set_property` accepts only the keys `particle.get` lists, and that list has no key for most of the module settings (the simulation space has one, `simulationspace`, also spelt `simulation_space`; D16, see [the review](../audits/retrodoc-review-particles.md)).
 
 ## Workflow
 
 1. In the Content Browser, right-click a folder and choose **Create Particle Preset - Fire Loop**. The asset is created and opens.
 2. Watch the preview: it pauses on the first visible particles; press Space or click **Play** in the timeline to run the effect. The presets have no texture, so their particles are drawn with the magenta and white fallback texture until one is set. **Start** goes back to step 0. Turn **Loop** off or lower the speed to read an effect.
-3. Change **Rate**, **Lifetime Min**, **Lifetime Max** and **Size Max** in the emitter group. After each change the preview is rebuilt and brought back to the same time.
-4. Open **Size Curve**, click **Fade Out**, then **Add Key**, then edit the **T** and **V** of the new key.
-5. Open **Color Lifetime** and click **Smoke**, then **Add Color** and **Add Alpha** to add keys.
-6. Pick a **Texture** and a **Blend** mode.
+3. Select the **Rate** module and change **Rate**; select **Particle** and change **Lifetime Min**, **Lifetime Max** and **Size Max**. After each change the preview is rebuilt and brought back to the same time.
+4. Select **Size over Life**, click **Fade Out**, then **Add Key**, then edit the **T** and **V** of the new key.
+5. Select **Color over Life** and click **Smoke**, then **Add Color** and **Add Alpha** to add keys.
+6. Select **Draw** and pick a **Texture** and a **Blend** mode.
 7. `Edit > Undo` or `Ctrl+Z` to step back, `Edit > Redo` or `Ctrl+Y` to step forward.
 8. Save with `File > Save`, `Ctrl+S` or the **Save** button.
 9. Drag the `.particle` from the Content Browser onto an entity.
@@ -177,7 +176,7 @@ In the preview view, the navigation keys of the editor viewport apply, among the
 
 Each change made through the Inspector is one entry of the editor history, in the history context of the particle tab (`EditorHistoryContextKind.Particle`; see [editor-history.md](editor-history.md)). The entry keeps two snapshots of the whole asset, before and after; undo and redo load the snapshot as a new asset object, rebuild the preview at the same time and rebuild the Inspector rows. **Loop**, when it was clicked, and the speed are kept. Loading the asset into the panel (also **Reload**) sets them back to the looping of the emitters and 1, and clears the history of the tab.
 
-- Undoable: every field edit, **Add Emitter**, **Remove** and **Move** of an emitter, **Add Burst**, **Remove** of a burst, and every change of a curve or a gradient (a preset button, **Add Key**, **Add Color**, **Add Alpha**, an edit of a key, **Remove** of a key).
+- Undoable: every field edit, **Add Emitter**, **Remove** and **Move** of an emitter, **Add Module**, **Duplicate**, **Move**, **Remove** and switching a module off or on, **Add Burst**, **Remove** of a burst, and every change of a curve or a gradient (a preset button, **Add Key**, **Add Color**, **Add Alpha**, an edit of a key, **Remove** of a key).
 - The label of an entry is formed by `BuildParticleCommandDescription`: a label that starts with `Add `, `Remove `, `Move ` or `Resize ` is kept (`Add Emitter`, `Remove Burst`), any other gets `Set ` in front (`Set Rate`, `Set Size Curve`). Remote check, before the merge of `main`: after `particle.set_property` on `rate`, `history.undo` with the asset id as context answered `Set Rate` and the rate went back to its previous value; `history.redo` answered `Set Rate`.
 - A save does not drop the entries: before the merge of `main`, after `particle.save`, `history.undo` still answered `Set Rate` and the panel became modified again.
 - A change that leaves the serialized asset identical records no entry.
@@ -192,13 +191,14 @@ Each change made through the Inspector is one entry of the editor history, in th
 - **D2.** Loading an asset for a world calls `Validate` and logs the problems; most missing fields take a silent default; an emitter that is not an object is refused with its rank and the file does not open. The preview does validate and then reads "Particle preview blocked." with the problems, for example for `max_particles` 0, except for an asset with no emitter.
 - The **Looping** row of an emitter is followed in a world, unless the particle system component says otherwise: its **Looping** row in the entity details offers **From effect** (the default), **Loop** and **Once** (ADR-0584). A change there applies the next time the runtime of the component is built.
 - **Enabled** off: the emitter gives birth to no particle, even when another emitter calls it, and its wire in the viewport overlay is not drawn. Particles already alive live on (ADR-0584).
-- **D8.** The sort mode `Layer` has no effect, and neither it nor `AlwaysVisible` has a row in this tool. `AlwaysVisible` works in a world when the file sets it (ADR-0584). See [the review](../audits/retrodoc-review-particles.md).
+- **D8.** The sort mode `Layer` has no effect. `AlwaysVisible` works in a world when the file sets it (ADR-0584). See [the review](../audits/retrodoc-review-particles.md).
 - **D13.** Only the colour of **Start Gradient** at time 0 is used when a particle is born; the other keys have no effect. See [the review](../audits/retrodoc-review-particles.md).
 - **D17.** `ColorGradient.Fire`, `Smoke` and `MagicBlue` (the buttons **Fire**, **Smoke** and **Magic**) start with an alpha key of 0 at time 0, so a particle born with one of them as start gradient keeps alpha 0. The inspector offers them on **Color Lifetime** only, and `particle.set_property` (so `--set-particle-property` too) refuses `fire`, `smoke`, `magic` and `magicblue` for `startgradient`, `startcolorgradient` and `startcolorpreset`. The default effect, **Fire Loop** and **Smoke Puff** put these gradients in **Color Lifetime** with a white start colour (`ParticleEmitterPresets`). A `.particle` made before this correction is not repaired: set **Start Gradient** to **White**, give **Color Lifetime** the preset gradient, and set the **Alpha Curve** to **Reset** (the gradient carries the alpha fade; with `Alpha` blending that alpha does not dim the colour, which is not premultiplied). See [the review](../audits/retrodoc-review-particles.md).
 - **D12.** The Inspector shows `Version: 11`, the format a save writes, for any loaded file, whatever version it declares. A file of an older version is converted without a message and stays unchanged until it is saved; one with no version is read as version 2. See [the review](../audits/retrodoc-review-particles.md).
 - **D9.** The preview rebuilds its metrics text (a formatted string and a local layout) on almost every frame while an effect plays, which `AGENTS.md` §9.3 forbids in an update path. The cost was not measured. See [the review](../audits/retrodoc-review-particles.md).
 - An emitter with no texture is drawn with the fallback texture of the renderer, a magenta and white pattern (seen, before the merge of `main`, in the capture of the Sparks effect, whose emitter has no texture).
 - `particle.create` catches only `IOException` and `UnauthorizedAccessException` (`GameEditor.Remote.cs`).
+- The toolbar of a curve or a gradient and the **T**/**V** rows are wider than the Inspector at its default width and are cut at the right; widen the panel.
 - Nothing was built or driven after the merge of `main`. Not driven before it either, so `manual check missing`: every click on a button or a field, the Content Browser folder menu, the drag and drop on an entity or on the viewport, **Save** and `Ctrl+S`, the search box, the title with ` *` after a hand edit (the modified title was seen after a remote edit), and the close, quit and project-change questions. The curve and gradient editors were read in the code only, and no capture shows them.
 
 ## Screenshots

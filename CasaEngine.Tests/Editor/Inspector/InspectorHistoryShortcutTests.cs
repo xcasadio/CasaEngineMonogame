@@ -124,11 +124,10 @@ public sealed class InspectorHistoryShortcutTests : IDisposable
         panel.LoadAsset(asset, Path.Combine(_projectPath, "emitter.particle"));
         _history.SetActiveContext(_contexts[1]);
         var inspector = panel.Inspector;
-        const string path = "emitters/emitter0/emission/duration";
+        const string path = "emitters/emitter0/duration";
+        Assert.True(panel.Selection.Select(panel.GetEmitterId(0)));
         Assert.True(inspector.Tree.TryFind("emitters/emitter0", out var emitter));
-        Assert.True(inspector.Tree.TryFind("emitters/emitter0/emission", out var emission));
         inspector.SetExpanded(emitter, true);
-        inspector.SetExpanded(emission, true);
         Focus(NumberField<float>(inspector, path));
 
         ReplaceWith(Keys.D2);
