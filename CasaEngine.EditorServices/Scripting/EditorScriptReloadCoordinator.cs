@@ -277,17 +277,20 @@ public static class EditorScriptReloadCoordinator
                 return;
             }
 
-            string lastName = Path.GetFileName(lastBuildDirectory);
+            if (!EditorScriptBuildService.TryReadBuildDate(Path.GetFileName(lastBuildDirectory), out var lastDate))
+            {
+                return;
+            }
+
             string? loadedDirectory = loadedAssemblyPath == null ? null : Path.GetDirectoryName(Path.GetFullPath(loadedAssemblyPath));
             foreach (string folder in Directory.GetDirectories(outputRoot))
             {
-                string name = Path.GetFileName(folder);
-                if (DateTime.TryParseExact(name, EditorScriptBuildService.BuildDirectoryNameFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
-                    && string.CompareOrdinal(name, lastName) < 0
+                if (EditorScriptBuildService.TryReadBuildDate(Path.GetFileName(folder), out var date)
+                    && string.CompareOrdinal(date, lastDate) < 0
                     && !string.Equals(Path.GetFullPath(folder), loadedDirectory, StringComparison.OrdinalIgnoreCase)
                     && !IsBuildRunning(folder))
                 {
-                    TryDeleteBuild(folder);
+                    EditorScriptBuildService.TryDeleteBuild(folder);
                 }
             }
         }
@@ -319,18 +322,6 @@ public static class EditorScriptReloadCoordinator
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return true;
-        }
-    }
-
-    private static void TryDeleteBuild(string folder)
-    {
-        try
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // In use: a later build will remove it.
         }
     }
 

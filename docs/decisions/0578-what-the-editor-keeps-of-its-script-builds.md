@@ -27,3 +27,9 @@ Play decided whether to build by comparing the dates of the sources that exist w
 - The list does not follow an assembly copied to another machine: that costs one build.
 - Emptying the folders at startup was set aside: a second editor may be running.
 - Unloading the assemblies is not guaranteed by this decision.
+
+## Amendment (2027-01-02)
+
+- The name of a build folder is the date of its start followed by a GUID: a date alone is shared by two builds of the same millisecond. The date still says which build is older; folders named by the date alone are cleaned as before. Two builds of the same date are both kept.
+- A build that ends without its assembly (failed, cancelled, interrupted by an exception) deletes its own folder at once. A file in use stays, for the cleaning of a later successful build.
+- Source: the author agreed to cover the compilation of the game code; the coordinator asked for this change.

@@ -103,6 +103,31 @@ public class EditorScriptReloadCoordinatorTests
         }
     }
 
+    // A folder name ends with an identifier: the date before it says which build is older.
+    [Fact]
+    public void DeleteOldBuilds_ComparesTheDatesOfFoldersThatEndWithAnIdentifier()
+    {
+        var root = Directory.CreateTempSubdirectory("casa-build-names-");
+        try
+        {
+            string older = CreateBuild(root.FullName, "20261201-120000-000-ffffffffffffffffffffffffffffffff");
+            string sameTime = CreateBuild(root.FullName, "20261201-120001-000-00000000000000000000000000000000");
+            string last = CreateBuild(root.FullName, "20261201-120001-000-ffffffffffffffffffffffffffffffff");
+            string foreign = CreateBuild(root.FullName, "20261201-120000-000-kept");
+
+            EditorScriptReloadCoordinator.DeleteOldBuilds(root.FullName, last, loadedAssemblyPath: null);
+
+            Assert.False(Directory.Exists(older));
+            Assert.True(Directory.Exists(sameTime));
+            Assert.True(Directory.Exists(last));
+            Assert.True(Directory.Exists(foreign));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void ABuild_RemovesTheOneBefore()
     {
