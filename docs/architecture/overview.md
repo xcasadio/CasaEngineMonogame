@@ -1,7 +1,7 @@
 # Architecture overview
 
 > **Status:** Implemented
-> **Verified against:** `ccaa3ad81`; the compiler and shader projects against `a06f65a39 + this change`; the project list, the counts per solution and the references against `6a07f335b`
+> **Verified against:** `ccaa3ad81`; the compiler and shader projects against `a06f65a39 + this change`; the reference of `CasaEngine.EditorServices` to `CasaEngine.Shaders` against the change that notes it; the project list, the counts per solution and the references against `6a07f335b`
 > **Verification:** code, build
 > **Summary:** The entry page of the architecture documents: what the two solutions and the git submodules contain, how the projects reference each other, where the runtime and the editor meet, and the 35 systems with the documents that describe each.
 > **Code:** `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln`, `Directory.Build.props`, `Directory.Packages.props`, `.gitmodules`, every `.csproj` named below, `CasaEngine/InternalsVisibleTo.*.cs`, `CasaEngine.Editor/InternalsVisibleTo.*.cs`, `CasaEngine.EditorServices/InternalsVisibleTo.*.cs`, `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs`, the `AssemblyInfo.cs` files of `MGUI.Core`, `MGUI.Shared`, `MGUI.MonoGame.Integration` and `NvgSharp`, `CasaEngine.Editor/Program.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Demos/Program.cs`, `Projects/SandBoxGame/Program.cs`, `Tools/CasaEngine.Editor.Cli/Program.cs`, `Tools/CasaEngine.Editor.Mcp/Program.cs`
@@ -63,7 +63,7 @@ Three facts about unused or unreachable projects, seen in the project files:
 
 What the project files and the sources show:
 
-- The dependency points one way: `CasaEngine.Editor` references `CasaEngine.EditorServices` and `CasaEngine`, and `CasaEngine.EditorServices` references `CasaEngine`. `CasaEngine.csproj` references only `MGUI.FontStashSharp`, `MGUI.MonoGame.LegacyRenderer`, `MGUI.Core` and `MGUI.Shared`.
+- The dependency points one way: `CasaEngine.Editor` references `CasaEngine.EditorServices` and `CasaEngine`, and `CasaEngine.EditorServices` references `CasaEngine` and, to compile the effects of material graphs, `CasaEngine.Shaders`. `CasaEngine.csproj` references only `MGUI.FontStashSharp`, `MGUI.MonoGame.LegacyRenderer`, `MGUI.Core` and `MGUI.Shared`.
 - No `using` and no project reference of `CasaEngine` names the editor (the only mentions are the `InternalsVisibleTo` file below and a doc comment of `SerializedProperties`). `rg -n -i "EditorServices|CasaEngine\.Editor" CasaEngine --glob "*.csproj"` finds nothing, no `.cs` file of `CasaEngine` has a `using CasaEngine.Editor` or `using CasaEngine.EditorServices`, and no `#if EDITOR` directive is left in it.
 - The runtime loads assets: `AssetCatalog`, `AssetContentManager`, `AssetLoaderRegistry` and the `Load` readers are in `CasaEngine/Framework/Assets/` and `CasaEngine/Core/Serialization/`. The editor writes them: file writers, the catalog writer and the importer are in `CasaEngine.EditorServices/` ([assets architecture](assets.md)).
 - Runtime code that writes files, seen with `rg` on `File.Write*`, `StreamWriter` and `FileMode.Create*`: the log (`FileLogger`), `DisplaySettingsPersistence.Save` and the save-game storage (`SaveGameFileStorage`, `JsonSaveGameArchive`).
@@ -140,6 +140,7 @@ flowchart LR
   Editor --> Services
   Editor --> Ext
   Editor --> Shaders
+  Services --> Shaders
   Shaders --> Proc
   Services --> Proc
   Editor --> Proto
@@ -196,7 +197,7 @@ flowchart LR
 | Project | `ProjectReference` entries |
 |---|---|
 | `CasaEngine` | `MGUI.FontStashSharp`, `MGUI.MonoGame.LegacyRenderer`, `MGUI.Core`, `MGUI.Shared` |
-| `CasaEngine.EditorServices` | `CasaEngine`, `CasaEngine.Processes`, `MGUI.Core`, `MGUI.Shared` |
+| `CasaEngine.EditorServices` | `CasaEngine`, `CasaEngine.Processes`, `CasaEngine.Shaders`, `MGUI.Core`, `MGUI.Shared` |
 | `CasaEngine.Editor.Extensibility` | `CasaEngine`, `CasaEngine.EditorServices`, `MGUI.Core` |
 | `CasaEngine.Editor` | `CasaEngine`, `CasaEngine.EditorServices`, `CasaEngine.Editor.Extensibility`, `CasaEngine.Shaders`, `MGUI.Core`, `MGUI.FontStashSharp`, `MGUI.Shared`, `NvgSharp.MonoGame`, `NvgSharp.Text.MonoGame`, `CasaEngine.Editor.Remote.Protocol`, `CasaEngine.Remote` |
 | `CasaEngine.Remote` | `CasaEngine`, `CasaEngine.Editor.Remote.Protocol` |

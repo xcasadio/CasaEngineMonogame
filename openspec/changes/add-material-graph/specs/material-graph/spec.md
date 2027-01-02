@@ -82,7 +82,12 @@ Plus de 16 textures SHALL empêcher l'aperçu et la génération, avec le compte
 
 ### Requirement: Enregistrement sûr
 
-Enregistrer SHALL toujours garder le graphe, et SHALL n'écrire le `.fx` et le `.matdef` que s'ils compilent. Un fichier généré puis modifié à la main MUST ne pas être écrasé sans confirmation.
+Enregistrer SHALL toujours garder le graphe, sauf quand un autre graphe nomme les mêmes fichiers générés, et SHALL n'écrire le `.fx` et le `.matdef` que s'ils compilent. Un fichier généré puis modifié à la main MUST ne pas être écrasé sans confirmation.
+
+#### Scenario: Deux graphes pour les mêmes fichiers
+
+- **WHEN** un `.materialgraph` copié hors de l'éditeur nomme les mêmes fichiers générés qu'un autre et que l'on enregistre l'un des deux
+- **THEN** rien n'est écrit, et un message nomme les deux graphes
 
 #### Scenario: Erreur de compilation
 

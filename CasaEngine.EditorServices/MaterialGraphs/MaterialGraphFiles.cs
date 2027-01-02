@@ -1,5 +1,10 @@
 using System.Text;
+using CasaEngine.Core.Logging;
+using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Configuration;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.EditorServices.MaterialGraphs;
 
@@ -9,23 +14,23 @@ namespace CasaEngine.EditorServices.MaterialGraphs;
 /// Generated files that were changed outside the graph, or files of the same names that the graph did not write: they are
 /// kept, and the author is asked before they are replaced.
 /// </param>
-public sealed record MaterialGraphSaveResult(IReadOnlyList<string> Written, IReadOnlyList<string> EditedByHand);
+/// <param name="Refusal">Why nothing at all was written, or null.</param>
+public sealed record MaterialGraphSaveResult(IReadOnlyList<string> Written, IReadOnlyList<string> EditedByHand, string Refusal = null);
 
 /// <summary>
 /// The second half of a save (ADR-0659): the graph is always written (unless it was read only, and then nothing is), and the <c>.fx</c> and <c>.matdef</c> files only when
 /// the build succeeded, when their content changes and when nobody changed them by hand. It changes the asset catalog, so it
-/// runs on the game thread.
+/// runs on the game thread. Two graphs that name the same generated files are both refused.
 /// </summary>
 public static class MaterialGraphFiles
 {
-    /// <param name="graphFile">The <c>.materialgraph</c> file, relative to the project.</param>
     /// <param name="replaceEditedFiles">The author agreed to lose what was changed by hand.</param>
-    public static MaterialGraphSaveResult Save(MaterialGraphBuild build, string graphFile, bool replaceEditedFiles = false)
+    public static MaterialGraphSaveResult Save(MaterialGraphBuild build, bool replaceEditedFiles = false)
     {
         ArgumentNullException.ThrowIfNull(build);
-        ArgumentException.ThrowIfNullOrWhiteSpace(graphFile);
 
-        var graph = build.Graph;
+        var graph = build.Snapshot;
+        string graphFile = build.GraphFile;
         var written = new List<string>();
         var edited = new List<string>();
         if (graph.ReadOnlyReason != null)
@@ -33,9 +38,16 @@ public static class MaterialGraphFiles
             return new MaterialGraphSaveResult(written, edited);
         }
 
+        string other = FindOtherGraph(graphFile, build.ShaderAssetId, build.DefinitionAssetId);
+        if (other != null)
+        {
+            return new MaterialGraphSaveResult(written, edited,
+                $"'{graphFile}' and '{other}' name the same generated files: nothing was saved. Delete the copy, or remove "
+                + "'shader_asset_id' and 'definition_asset_id' from it so that it generates its own files.");
+        }
+
         string effectFile = null;
         string definitionFile = null;
-
         if (build.Succeeded)
         {
             effectFile = FileOf(build.ShaderAssetId, Path.ChangeExtension(graphFile, ".fx"));
@@ -49,8 +61,8 @@ public static class MaterialGraphFiles
         bool generates = build.Succeeded && edited.Count == 0;
         if (generates)
         {
-            graph.ShaderAssetId = build.ShaderAssetId;
-            graph.DefinitionAssetId = build.DefinitionAssetId;
+            graph.ShaderAssetId = build.Graph.ShaderAssetId = build.ShaderAssetId;
+            graph.DefinitionAssetId = build.Graph.DefinitionAssetId = build.DefinitionAssetId;
         }
 
         WriteIfChanged(graphFile, MaterialGraphJsonSerializer.Save(graph), written);
@@ -59,9 +71,7 @@ public static class MaterialGraphFiles
             return new MaterialGraphSaveResult(written, edited);
         }
 
-        // The type first: an effect whose write fails then leaves a type that the next save recognises as its own.
-        WriteIfChanged(definitionFile, build.Definition, written);
-        WriteIfChanged(effectFile, build.Effect, written);
+        WriteGeneratedFiles(build, definitionFile, effectFile, written);
 
         bool added = AddToCatalog(build.ShaderAssetId, effectFile);
         added |= AddToCatalog(build.DefinitionAssetId, definitionFile);
@@ -72,6 +82,68 @@ public static class MaterialGraphFiles
 
         return new MaterialGraphSaveResult(written, edited);
     }
+
+    // Both or neither: a type left beside an older effect would later pass for changed by hand.
+    private static void WriteGeneratedFiles(MaterialGraphBuild build, string definitionFile, string effectFile, List<string> written)
+    {
+        string definitionPath = FullPath(definitionFile);
+        byte[] previous = File.Exists(definitionPath) ? File.ReadAllBytes(definitionPath) : null;
+        WriteIfChanged(definitionFile, build.Definition, written);
+        try
+        {
+            WriteIfChanged(effectFile, build.Effect, written);
+        }
+        catch
+        {
+            if (previous == null)
+            {
+                File.Delete(definitionPath);
+            }
+            else if (written.Contains(definitionFile))
+            {
+                SafeFileWrite.Write(definitionPath, previous);
+            }
+
+            throw;
+        }
+    }
+
+    // The ids of a graph are in its file only, and a copy made outside the editor keeps them: the files of the project are
+    // read, as the catalog does not know such a copy.
+    private static string FindOtherGraph(string graphFile, Guid effectId, Guid definitionId)
+    {
+        string root = Path.GetFullPath(EngineEnvironment.ProjectPath);
+        string own = Path.GetFullPath(FullPath(graphFile));
+        var options = new EnumerationOptions { RecurseSubdirectories = true };
+        foreach (string path in Directory.EnumerateFiles(root, "*" + Constants.FileNameExtensions.MaterialGraph, options))
+        {
+            string relative = Path.GetRelativePath(root, path);
+            // Folders whose name starts with a dot are the editor's own (the cache, the trash).
+            if (string.Equals(path, own, StringComparison.OrdinalIgnoreCase)
+                || relative.Split(Path.DirectorySeparatorChar).Any(part => part.StartsWith('.')))
+            {
+                continue;
+            }
+
+            try
+            {
+                var json = JsonHelper.ParseObject(File.ReadAllText(path));
+                if (Names(json["shader_asset_id"], effectId) || Names(json["definition_asset_id"], definitionId))
+                {
+                    return relative;
+                }
+            }
+            catch (Exception exception) when (exception is JsonException or IOException)
+            {
+                Logs.WriteWarning($"Material graph '{relative}' cannot be read: {exception.Message}");
+            }
+        }
+
+        return null;
+    }
+
+    private static bool Names(JToken token, Guid id)
+        => token?.Type == JTokenType.String && Guid.TryParse(token.Value<string>(), out var named) && named == id;
 
     /// <summary>True when the effect of the graph was generated from an older template: it works, and can be generated again.</summary>
     public static bool IsFromOlderTemplate(MaterialGraph graph)

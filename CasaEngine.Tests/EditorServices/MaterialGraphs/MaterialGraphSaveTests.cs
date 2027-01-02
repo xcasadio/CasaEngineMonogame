@@ -34,9 +34,9 @@ public sealed class MaterialGraphSaveTests : IDisposable
 
     private void Write(string file, string text) => File.WriteAllText(Path.Combine(_folder, file), text);
 
-    private MaterialGraphBuild Build(MaterialGraph graph) => MaterialGraphBuild.Create(graph, "Shield", Path.Combine(_folder, ".cache"));
+    private MaterialGraphBuild Build(MaterialGraph graph) => MaterialGraphBuild.Create(graph, GraphFile, Path.Combine(_folder, ".cache"));
 
-    private MaterialGraphSaveResult Save(MaterialGraph graph, bool replace = false) => MaterialGraphFiles.Save(Build(graph), GraphFile, replace);
+    private MaterialGraphSaveResult Save(MaterialGraph graph, bool replace = false) => MaterialGraphFiles.Save(Build(graph), replace);
 
     private static void SetPower(MaterialGraph graph, float value)
         => graph.Nodes.Single(node => node.Id == "power").Default = MaterialValue.FromFloat(value);
@@ -91,7 +91,7 @@ public sealed class MaterialGraphSaveTests : IDisposable
         graph.Links.Add(new MaterialGraphLink("color", "color", "slow", "uv"));
 
         var build = Build(graph);
-        var result = MaterialGraphFiles.Save(build, GraphFile);
+        var result = MaterialGraphFiles.Save(build);
 
         Assert.Contains(build.Errors, error => error.NodeId == "slow");
         Assert.Equal([GraphFile], result.Written);
@@ -105,9 +105,9 @@ public sealed class MaterialGraphSaveTests : IDisposable
         var graph = MaterialGraphSamples.Shield();
         var real = Path.Combine(_folder, ".cache");
 
-        var build = MaterialGraphBuild.Create(graph, "Shield", real,
+        var build = MaterialGraphBuild.Create(graph, GraphFile, real,
             source => Compile(source.Replace("float n6 = SurfaceNoise(", "float n6 = SurfaceNoisy(")));
-        var result = MaterialGraphFiles.Save(build, GraphFile);
+        var result = MaterialGraphFiles.Save(build);
 
         var error = Assert.Single(build.Errors);
         Assert.Equal("noise_slow", error.NodeId);
@@ -195,6 +195,89 @@ public sealed class MaterialGraphSaveTests : IDisposable
         Assert.Equal(old, Read("Shield.fx"));
     }
 
+    // A copy made outside the editor keeps the ids of the original.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TwoGraphsThatNameTheSameFiles_AreBothRefused_AndNothingIsWritten(bool saveTheCopy)
+    {
+        var graph = MaterialGraphSamples.Shield();
+        Save(graph);
+        var effect = Read("Shield.fx");
+        var definition = Read("Shield.matdef");
+        Directory.CreateDirectory(Path.Combine(_folder, "Copies"));
+        var copyFile = Path.Combine("Copies", "Other.materialgraph");
+        File.Copy(Path.Combine(_folder, GraphFile), Path.Combine(_folder, copyFile));
+        var saved = saveTheCopy ? copyFile : GraphFile;
+        var text = Read(saved);
+        var changed = MaterialGraphJsonSerializer.Load(text, saved);
+        SetPower(changed, 5f);
+
+        var result = MaterialGraphFiles.Save(MaterialGraphBuild.Create(changed, saved, Path.Combine(_folder, ".cache")), true);
+
+        Assert.Empty(result.Written);
+        Assert.Contains($"'{GraphFile}'", result.Refusal);
+        Assert.Contains($"'{copyFile}'", result.Refusal);
+        Assert.Equal(effect, Read("Shield.fx"));
+        Assert.Equal(definition, Read("Shield.matdef"));
+        Assert.Equal(text, Read(saved));
+    }
+
+    [Fact]
+    public void AGraphWithoutIds_TakesTheOnesOfTheCataloguedFilesBesideIt()
+    {
+        Write("Shield.fx", "// written by hand\n");
+        Write("Shield.matdef", "{}\n");
+        var effectId = Guid.NewGuid();
+        var definitionId = Guid.NewGuid();
+        AssetCatalog.AddInternal(effectId, "Shield", "Shield.fx");
+        AssetCatalog.AddInternal(definitionId, "Shield-type", "Shield.matdef");
+        var graph = MaterialGraphSamples.Shield();
+
+        Save(graph, replace: true);
+
+        Assert.Equal(effectId, graph.ShaderAssetId);
+        Assert.Equal(definitionId, graph.DefinitionAssetId);
+        Assert.Equal(2, AssetCatalog.AssetInfos.Count());
+        Assert.Contains(effectId.ToString(), Read("Shield.matdef"));
+    }
+
+    [Fact]
+    public void AnEffectThatCannotBeWritten_LeavesTheTypeAsItWas()
+    {
+        var graph = MaterialGraphSamples.Shield();
+        Save(graph);
+        var definition = Read("Shield.matdef");
+        SetPower(graph, 5f);
+        var effect = Path.Combine(_folder, "Shield.fx");
+        File.SetAttributes(effect, FileAttributes.ReadOnly);
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => Save(graph));
+        }
+        finally
+        {
+            File.SetAttributes(effect, FileAttributes.Normal);
+        }
+
+        Assert.Equal(definition, Read("Shield.matdef"));
+    }
+
+    [Fact]
+    public void AGraphChangedAfterItsBuild_IsSavedAsItWasCompiled()
+    {
+        var graph = MaterialGraphSamples.Shield();
+        var build = Build(graph);
+        SetPower(graph, 5f);
+
+        MaterialGraphFiles.Save(build);
+
+        var written = MaterialGraphJsonSerializer.Load(Read(GraphFile), GraphFile);
+        Assert.True(written.Nodes.Single(node => node.Id == "power").Default.TryGetFloat(out float power));
+        Assert.Equal(3f, power);
+        Assert.Equal(build.ShaderAssetId, graph.ShaderAssetId);
+    }
+
     [Fact]
     public void AReadOnlyGraph_WritesNothing()
     {
@@ -203,7 +286,7 @@ public sealed class MaterialGraphSaveTests : IDisposable
         Write(GraphFile, newer);
 
         var build = Build(MaterialGraphJsonSerializer.Load(newer, GraphFile));
-        var result = MaterialGraphFiles.Save(build, GraphFile);
+        var result = MaterialGraphFiles.Save(build);
 
         Assert.False(build.Succeeded);
         Assert.Empty(result.Written);

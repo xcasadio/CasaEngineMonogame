@@ -201,7 +201,11 @@ Plan approuvé le 2027-01-01, avec ces quatre réponses :
   - Pour 3.2, quelle que soit la réponse : Ctrl+Z avec le graphe sous le clavier annule aussi dans l'éditeur (`TryGetHistoryShortcut`, `CasaEngine.Editor/GameEditor.cs`). Commencer par un test rouge.
 - O2 (relecture de l'étape 1) : une valeur hors des bornes d'un type de projet est-elle ignorée (le défaut s'applique, comme aujourd'hui, et l'enregistrement suivant la perd) ou ramenée à la borne la plus proche (avis du relecteur) ? Posée à l'auteur par le coordinateur ; le code n'a pas changé. Les valeurs par objet suivent la même règle : hors bornes, elles sont ignorées et la valeur du matériau s'applique. Ne bloque pas l'étape 2.
 
-- O3 (2.4) : la copie d'un `.materialgraph` garde les identifiants de ses deux fichiers générés ; enregistrer la copie remplace ceux de l'original. D7 ne le dit pas. Proposition : la duplication dans le Content Browser (3.2) vide les deux identifiants ; une copie faite hors de l'éditeur reste à détecter. Ne bloque pas l'étape 2.
+- O3 (2.4) : réglé après la relecture de l'étape 2. La copie d'un `.materialgraph` dans le Content Browser vide les deux identifiants ; deux graphes du projet qui nomment les mêmes fichiers générés sont refusés à l'enregistrement, rien n'est écrit (pas même le graphe, une exception à « Enregistrement sûr »).
+
+## Relecture de l'étape 2
+
+Les neuf défauts de la relecture du 2027-01-02 sont corrigés : copie d'un graphe (1), identifiants repris des fichiers voisins catalogués (2), clé inconnue refusée (3), fichier plus récent ouvert en lecture seule (4), nombres non finis (5), clé finissant par un saut de ligne (6), couple `.matdef` et `.fx` (7), graphe compilé et graphe écrit identiques (8), tableaux d'un effet et référence dans `overview.md` (9).
 
 ## Workflow follow-up
 

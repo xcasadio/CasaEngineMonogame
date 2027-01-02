@@ -19,6 +19,8 @@ using Newtonsoft.Json.Linq;
 using CasaEngine.Tests;
 using Xunit;
 
+using System.Text.RegularExpressions;
+
 namespace CasaEngine.Tests.ContentBrowser;
 
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -1510,6 +1512,32 @@ public sealed class FileOperationServiceTests : IDisposable
             Assert.Equal(System.Text.Encoding.UTF8.Preamble.ToArray(), bytes.Take(3).ToArray());
             Assert.Equal(original.Replace(id.ToString(), copy.Id.ToString()), File.ReadAllText(Path.Combine(_rootPath, copy.FileName)));
             Assert.Equal(original, File.ReadAllText(path));
+        });
+    }
+
+    [Fact]
+    public void ACopiedMaterialGraph_NamesNoGeneratedFile_SoThatItCannotReplaceTheOnesOfTheOriginal()
+    {
+        WithProject(() =>
+        {
+            string folder = Path.Combine(_rootPath, "Effects");
+            Directory.CreateDirectory(folder);
+            string original = $$"""
+                { "version": 1, "shader_asset_id": "{{Guid.NewGuid()}}", "definition_asset_id": "{{Guid.NewGuid()}}",
+                  "comments": [ { "id": "c", "text": "a \"shader_asset_id\": \"kept\"", "position": [0, 0], "size": [1, 1] } ] }
+                """;
+            File.WriteAllText(Path.Combine(folder, "Shield.materialgraph"), original);
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            string target = Path.Combine(_rootPath, "Copies");
+            Directory.CreateDirectory(target);
+
+            Assert.True(_service.TryCopyOperation(new[] { folder }, target, out _));
+
+            string copied = File.ReadAllText(Path.Combine(target, "Effects", "Shield.materialgraph"));
+            Assert.Equal(
+                Regex.Replace(original, "(_asset_id\": \")[0-9a-f-]{36}", "${1}" + Guid.Empty),
+                copied);
+            Assert.Equal(original, File.ReadAllText(Path.Combine(folder, "Shield.materialgraph")));
         });
     }
 

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using CasaEngine.EditorServices.Materials;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Shaders;
 using Newtonsoft.Json.Linq;
 
@@ -13,7 +14,7 @@ public sealed record MaterialGraphError(string NodeId, string Message);
 
 /// <summary>
 /// The first half of a save (ADR-0659): the graph is checked, translated and compiled, and nothing of the project is
-/// written. It touches no shared state, so it can run outside the game thread on a graph that nothing changes meanwhile.
+/// written. It works on a copy of the graph, so what is saved is what was compiled even when the graph changes afterwards.
 /// </summary>
 public sealed partial class MaterialGraphBuild
 {
@@ -22,9 +23,20 @@ public sealed partial class MaterialGraphBuild
 
     private static readonly ConcurrentDictionary<MaterialSurfaceMode, int> EmptyTemplateInstructions = new();
 
-    private MaterialGraphBuild(MaterialGraph graph) => Graph = graph;
+    private MaterialGraphBuild(MaterialGraph graph)
+    {
+        Graph = graph;
+        Snapshot = graph.Copy();
+    }
 
+    /// <summary>The graph that was given: a save gives it the ids of the generated files.</summary>
     public MaterialGraph Graph { get; }
+
+    /// <summary>The graph as it was compiled, which is what a save writes.</summary>
+    internal MaterialGraph Snapshot { get; }
+
+    /// <summary>The <c>.materialgraph</c> file, relative to the project.</summary>
+    public string GraphFile { get; private set; }
 
     public bool Succeeded => Errors.Count == 0;
 
@@ -46,22 +58,59 @@ public sealed partial class MaterialGraphBuild
     /// <summary>The instructions of the pixel program that the graph adds to the empty template. Not a duration.</summary>
     public int AddedInstructions { get; private set; }
 
-    /// <param name="name">The name of the material type.</param>
+    /// <param name="graphFile">
+    /// The <c>.materialgraph</c> file, relative to the project. Its name is the name of the material type.
+    /// </param>
     /// <param name="workFolder">A folder for the files of the compiler, for instance under the <c>.cache</c> of the project.</param>
-    public static MaterialGraphBuild Create(MaterialGraph graph, string name, string workFolder, CancellationToken cancellation = default)
-        => Create(graph, name, workFolder, source => Compile(workFolder, source, cancellation));
+    public static MaterialGraphBuild Create(MaterialGraph graph, string graphFile, string workFolder, CancellationToken cancellation = default)
+        => Create(graph, graphFile, workFolder, source => Compile(workFolder, source, cancellation));
 
-    internal static MaterialGraphBuild Create(MaterialGraph graph, string name, string workFolder, Func<string, byte[]> compile)
+    /// <summary>
+    /// The same as <see cref="Create(MaterialGraph,string,string,CancellationToken)"/>, with the compilation off the calling
+    /// thread. The graph and the catalog are read before it returns, so the graph can be edited while it compiles.
+    /// </summary>
+    public static Task<MaterialGraphBuild> CreateAsync(MaterialGraph graph, string graphFile, string workFolder, CancellationToken cancellation = default)
+    {
+        var build = Prepare(graph, graphFile, workFolder);
+        return Task.Run(() => Run(build, source => Compile(workFolder, source, cancellation)), cancellation);
+    }
+
+    internal static MaterialGraphBuild Create(MaterialGraph graph, string graphFile, string workFolder, Func<string, byte[]> compile)
+        => Run(Prepare(graph, graphFile, workFolder), compile);
+
+    // The part that reads what others change: the graph and the catalog.
+    private static MaterialGraphBuild Prepare(MaterialGraph graph, string graphFile, string workFolder)
     {
         ArgumentNullException.ThrowIfNull(graph);
+        ArgumentException.ThrowIfNullOrWhiteSpace(graphFile);
         ArgumentException.ThrowIfNullOrWhiteSpace(workFolder);
 
-        var build = new MaterialGraphBuild(graph)
+        return new MaterialGraphBuild(graph)
         {
-            ShaderAssetId = graph.ShaderAssetId != Guid.Empty ? graph.ShaderAssetId : Guid.NewGuid(),
-            DefinitionAssetId = graph.DefinitionAssetId != Guid.Empty ? graph.DefinitionAssetId : Guid.NewGuid(),
+            GraphFile = graphFile,
+            ShaderAssetId = IdOf(graph.ShaderAssetId, Path.ChangeExtension(graphFile, ".fx")),
+            DefinitionAssetId = IdOf(graph.DefinitionAssetId, Path.ChangeExtension(graphFile, ".matdef")),
         };
+    }
 
+    // The id of a generated file: the one the graph names while the catalog knows it, else the one of the catalogued file
+    // beside the graph, so that a file never gets a second entry, else the one of the graph or a new one.
+    private static Guid IdOf(Guid named, string besideTheGraph)
+    {
+        if (named != Guid.Empty && AssetCatalog.Get(named) != null)
+        {
+            return named;
+        }
+
+        var beside = AssetCatalog.FindByFileName(besideTheGraph)
+            ?? AssetCatalog.FindByFileName(besideTheGraph.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        return beside?.Id ?? (named != Guid.Empty ? named : Guid.NewGuid());
+    }
+
+    private static MaterialGraphBuild Run(MaterialGraphBuild build, Func<string, byte[]> compile)
+    {
+        var graph = build.Snapshot;
+        var name = Path.GetFileNameWithoutExtension(build.GraphFile);
         if (graph.ReadOnlyReason != null)
         {
             build.Errors.Add(new MaterialGraphError(null, graph.ReadOnlyReason));

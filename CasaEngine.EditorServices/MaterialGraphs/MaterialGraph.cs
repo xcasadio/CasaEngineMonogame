@@ -28,6 +28,23 @@ public sealed class MaterialGraph
     /// still be shown; nothing of it is lost because nothing rewrites it.
     /// </summary>
     public string ReadOnlyReason { get; internal set; }
+
+    /// <summary>A graph of the same content that a later change of this one leaves as it is.</summary>
+    public MaterialGraph Copy()
+    {
+        var copy = new MaterialGraph
+        {
+            ShaderAssetId = ShaderAssetId,
+            DefinitionAssetId = DefinitionAssetId,
+            Surface = Surface,
+            TwoSided = TwoSided,
+            ReadOnlyReason = ReadOnlyReason,
+        };
+        copy.Nodes.AddRange(Nodes.Select(node => node.Copy()));
+        copy.Links.AddRange(Links);
+        copy.Comments.AddRange(Comments);
+        return copy;
+    }
 }
 
 /// <summary>One box of a graph. The parameter fields are used by the <c>number</c>, <c>color</c> and <c>texture</c> nodes only.</summary>
@@ -67,6 +84,28 @@ public sealed class MaterialGraphNode
     public MaterialGraphTextureFilter? Filter { get; set; }
 
     public MaterialGraphTextureWrap? Wrap { get; set; }
+
+    internal MaterialGraphNode Copy()
+    {
+        var copy = new MaterialGraphNode(Id, Type)
+        {
+            Position = Position,
+            Key = Key,
+            Name = Name,
+            Default = Default,
+            Min = Min,
+            Max = Max,
+            EmptyTexture = EmptyTexture,
+            Filter = Filter,
+            Wrap = Wrap,
+        };
+        foreach (var (port, value) in Inputs)
+        {
+            copy.Inputs[port] = value;
+        }
+
+        return copy;
+    }
 }
 
 public enum MaterialGraphTextureFilter

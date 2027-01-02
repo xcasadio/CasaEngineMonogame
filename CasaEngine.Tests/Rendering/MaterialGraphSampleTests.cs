@@ -79,7 +79,7 @@ public sealed class MaterialGraphSampleTests : IDisposable
         var work = Directory.CreateTempSubdirectory("casa-graph-sample").FullName;
         try
         {
-            var build = MaterialGraphBuild.Create(graph, name, work);
+            var build = MaterialGraphBuild.Create(graph, Path.Combine("Materials", name + ".materialgraph"), work);
             Assert.True(build.Succeeded, string.Join(" ", build.Errors.Select(error => error.Message)));
             if (update)
             {
