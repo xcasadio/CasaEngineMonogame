@@ -41,6 +41,9 @@ public sealed partial class MaterialGraphBuild
 
     public bool Succeeded => Errors.Count == 0;
 
+    /// <summary>True when the errors are those of the validation of the graph: nothing was compiled.</summary>
+    public bool RefusedByValidation { get; private set; }
+
     public List<MaterialGraphError> Errors { get; } = [];
 
     public List<string> Warnings { get; } = [];
@@ -128,6 +131,7 @@ public sealed partial class MaterialGraphBuild
         build.Warnings.AddRange(validation.Problems.Where(problem => !problem.Blocks).Select(problem => problem.Message));
         if (!validation.CanGenerate)
         {
+            build.RefusedByValidation = true;
             build.Errors.AddRange(validation.Problems.Where(problem => problem.Blocks)
                 .Select(problem => new MaterialGraphError(problem.NodeId, problem.Message)));
             return build;

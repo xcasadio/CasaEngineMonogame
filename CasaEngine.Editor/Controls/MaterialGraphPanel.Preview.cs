@@ -28,6 +28,10 @@ internal sealed partial class MaterialGraphPanel
     private bool _changed;
     private bool _applyNeeded;
     private long _changedAt;
+    // The order the compilations were asked in: a save that ends after a later Apply must not bring the older effect back.
+    private int _requests;
+    private int _applyingRequest;
+    private int _shownRequest;
 
     private MGTextBlock _messages;
     private MGTextBlock _cost;
@@ -59,10 +63,17 @@ internal sealed partial class MaterialGraphPanel
     public bool Apply()
     {
         CommitPendingEdit();
+        return ApplyWhatTheGraphHolds();
+    }
+
+    // Auto apply leaves the text being typed alone: only a request of the author commits it.
+    private bool ApplyWhatTheGraphHolds()
+    {
         Refresh();
         _changed = false;
-        _applyNeeded = false;
         CancelApply();
+        // A graph that cannot be compiled keeps the request, for when it is fixed.
+        _applyNeeded = _readOnlyReason == null && !_validation.CanGenerate;
         if (_readOnlyReason != null || !_validation.CanGenerate)
         {
             return false;
@@ -73,6 +84,7 @@ internal sealed partial class MaterialGraphPanel
             _applyCancellation = new CancellationTokenSource();
             string workFolder = Path.Combine(EngineEnvironment.ProjectPath, ".cache", "material-graphs");
             _applying = _build(ToGraph(), RelativePath, workFolder, _applyCancellation.Token);
+            _applyingRequest = ++_requests;
         }
         catch (Exception exception) when (IsRecoverable(exception))
         {
@@ -95,7 +107,7 @@ internal sealed partial class MaterialGraphPanel
         _applying = null;
         try
         {
-            Show(applying.GetAwaiter().GetResult());
+            Show(applying.GetAwaiter().GetResult(), _applyingRequest);
         }
         catch (OperationCanceledException)
         {
@@ -106,9 +118,16 @@ internal sealed partial class MaterialGraphPanel
         }
     }
 
-    private void Show(MaterialGraphBuild build)
+    private void Show(MaterialGraphBuild build, int request)
     {
-        _compileErrors = build.Errors.ToList();
+        if (request < _shownRequest)
+        {
+            return;
+        }
+
+        _shownRequest = request;
+        // What the validation refuses is shown from the graph as it is now, which may be fixed since.
+        _compileErrors = build.RefusedByValidation ? [] : build.Errors.ToList();
         if (build.Succeeded)
         {
             AppliedBuild = build;
@@ -143,9 +162,10 @@ internal sealed partial class MaterialGraphPanel
             CompleteApply();
         }
 
-        if (AutoApply && _applyNeeded && Environment.TickCount64 - _changedAt >= (long)AutoApplyDelay.TotalMilliseconds)
+        if (AutoApply && _applyNeeded && _validation.CanGenerate
+            && Environment.TickCount64 - _changedAt >= (long)AutoApplyDelay.TotalMilliseconds)
         {
-            Apply();
+            ApplyWhatTheGraphHolds();
         }
 
         if (gameTime != null)

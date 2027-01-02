@@ -45,6 +45,8 @@ internal sealed partial class MaterialGraphPanel : IDisposable
     private Task<MaterialGraphBuild> _pending;
     private CancellationTokenSource _cancellation;
     private MaterialGraphBuild _lastBuild;
+    private int _pendingRequest;
+    private int _lastBuildRequest;
 
     public MaterialGraphPanel(MGWindow window, EditorHistoryService history, EditorHistoryContext context,
         Func<MaterialGraph, string, string, CancellationToken, Task<MaterialGraphBuild>> build = null,
@@ -204,10 +206,10 @@ internal sealed partial class MaterialGraphPanel : IDisposable
     public bool NamesGeneratedFiles => _shaderAssetId != Guid.Empty || _definitionAssetId != Guid.Empty;
 
     /// <summary>
-    /// True when the generated files the graph names do not carry its name, as those a copy names: the ones of an original
-    /// are never given away.
+    /// True when the generated files the graph names are those of another graph, as the ones a copy names: the ones of an
+    /// original are never given away.
     /// </summary>
-    public bool CanGenerateOwnFiles => NamesGeneratedFiles && !CarriesOwnName(_shaderAssetId) && !CarriesOwnName(_definitionAssetId);
+    public bool CanGenerateOwnFiles => NamesGeneratedFiles && !IsOwnFile(_shaderAssetId) && !IsOwnFile(_definitionAssetId);
 
     /// <summary>What the file holds now, or null when it is gone.</summary>
     public string ReadExternalVersion()
@@ -264,6 +266,7 @@ internal sealed partial class MaterialGraphPanel : IDisposable
             _cancellation = new CancellationTokenSource();
             string workFolder = Path.Combine(EngineEnvironment.ProjectPath, ".cache", "material-graphs");
             _pending = _build(graph, RelativePath, workFolder, _cancellation.Token);
+            _pendingRequest = ++_requests;
         }
         catch (Exception exception) when (IsRecoverable(exception))
         {
@@ -303,7 +306,7 @@ internal sealed partial class MaterialGraphPanel : IDisposable
 
         try
         {
-            Write(_lastBuild, replaceEditedFiles: true);
+            Write(_lastBuild, _lastBuildRequest, replaceEditedFiles: true);
         }
         catch (Exception exception) when (IsRecoverable(exception))
         {
@@ -335,7 +338,7 @@ internal sealed partial class MaterialGraphPanel : IDisposable
         _pending = null;
         try
         {
-            Write(pending.GetAwaiter().GetResult(), replaceEditedFiles: false);
+            Write(pending.GetAwaiter().GetResult(), _pendingRequest, replaceEditedFiles: false);
         }
         catch (OperationCanceledException)
         {
@@ -352,9 +355,17 @@ internal sealed partial class MaterialGraphPanel : IDisposable
     private void ReportGenerationFailure(Exception exception)
         => Logs.WriteError($"Material graph '{RelativePath}': its effect was not generated: {exception.Message}");
 
-    private void Write(MaterialGraphBuild build, bool replaceEditedFiles)
+    private void Write(MaterialGraphBuild build, int request, bool replaceEditedFiles)
     {
         _lastBuild = build;
+        _lastBuildRequest = request;
+        // Renamed, moved or deleted since the save: writing would bring the old file back, beside the new one.
+        if (!File.Exists(FullPath))
+        {
+            Logs.WriteWarning($"Material graph '{RelativePath}' is no longer there: nothing was generated.");
+            return;
+        }
+
         // The second half writes the graph too: it must not undo a change made while the effect compiled.
         if (HasExternalConflict())
         {
@@ -386,7 +397,7 @@ internal sealed partial class MaterialGraphPanel : IDisposable
         // What was saved is what the preview shows, unless a later Apply is still compiling.
         if (_applying == null)
         {
-            Show(build);
+            Show(build, request);
         }
 
         Generated?.Invoke(this, new MaterialGraphGeneration(build, result));
@@ -398,9 +409,21 @@ internal sealed partial class MaterialGraphPanel : IDisposable
         _fileVersion = ReadExternalVersion();
     }
 
-    private bool CarriesOwnName(Guid id)
-        => AssetCatalog.Get(id)?.FileName is { } file
-           && string.Equals(Path.GetFileNameWithoutExtension(file), Path.GetFileNameWithoutExtension(FullPath), StringComparison.OrdinalIgnoreCase);
+    // A generated file is this graph's when it carries its name, unless it is in another folder beside a graph of that name
+    // that names it: that one is the original, and this one its copy.
+    private bool IsOwnFile(Guid id)
+    {
+        if (AssetCatalog.Get(id)?.FileName is not { } file
+            || !string.Equals(Path.GetFileNameWithoutExtension(file), Path.GetFileNameWithoutExtension(FullPath), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string beside = Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath,
+            Path.ChangeExtension(file, Constants.FileNameExtensions.MaterialGraph)));
+        return string.Equals(beside, Path.GetFullPath(FullPath), StringComparison.OrdinalIgnoreCase)
+            || !MaterialGraphFiles.NamesFiles(beside, _shaderAssetId, _definitionAssetId);
+    }
 
     private void CancelGeneration()
     {

@@ -256,12 +256,14 @@ public partial class GameEditor
         {
             _materialGraphQuestions++;
             Logs.WriteWarning($"Material graph '{panel.RelativePath}': files changed by hand were kept: {string.Join(", ", result.EditedByHand)}");
-            _messageBoxes.AskYesNo("Material Graph",
+            // No is the default: Enter must not drop what was changed by hand.
+            _messageBoxes.Show("Material Graph",
                 $"These files were changed outside the graph:\n\n{string.Join("\n", result.EditedByHand)}\n\nReplace them?",
-                replace =>
+                ["Yes", "No"], 1, 1,
+                index =>
                 {
                     // A save asked on close is answered after its tab is gone.
-                    if (replace)
+                    if (index == 0)
                     {
                         panel.ReplaceEditedFiles();
                     }

@@ -23,7 +23,7 @@ internal sealed class MaterialGraphPreview : IDisposable
     private readonly MaterialPreviewViewport _scene;
     // The effect of the preview lives under this id only, in the asset manager of the editor.
     private readonly Guid _effectId = Guid.NewGuid();
-    // Replaced effects may still be bound: they are freed with the document.
+    // The current effect and the one it replaced, which a wrapper of the renderer holds until the next draw.
     private readonly List<Effect> _effects = new();
     private byte[] _byteCode;
     private ProjectMaterialDefinition _type;
@@ -110,5 +110,10 @@ internal sealed class MaterialGraphPreview : IDisposable
         var effect = new Effect(_graphicsDevice, _byteCode);
         _effects.Add(effect);
         _editorRuntime.AssetContentManager.Replace(_effectId, effect);
+        while (_effects.Count > 2)
+        {
+            _effects[0].Dispose();
+            _effects.RemoveAt(0);
+        }
     }
 }
