@@ -18,7 +18,9 @@ namespace CasaEngine.Demos.Demos;
 /// (<see cref="ForceModule"/>, ADR-0439): the ones that accelerate, then the ones that move. State 4 is the rotation of mesh
 /// particles (ADR-0408): a tumble that the ground slows down, a model along its velocity, a model facing the camera. State 5 is
 /// the stretched billboard and state 6 the ribbon behind each particle (<see cref="RibbonModule"/>, ADR-0409). State 7 is
-/// the directional force (ADR-0548) in two emitters that turn: in their axes, then in those of the world.
+/// the directional force (ADR-0548) in two emitters that turn: in their axes, then in those of the world. State 9 is the module
+/// stack (ADR-0656): one rising spiral with its orbit and radial forces in both orders, then with a module doubled, then with
+/// one switched off.
 /// </summary>
 /// <remarks>
 /// <c>CASAENGINE_PARTICLE_MODULES_STATE=&lt;state number&gt;</c> starts the demo in that state, for a capture
@@ -81,6 +83,19 @@ public sealed class ParticleModulesDemo : Demo
             demo.Play(new Vector3(-1.5f, 1.2f, 0f), CreateFastArc(null));
             demo.Play(new Vector3(1.5f, 1.2f, 0f), CreateFastArc(new RibbonSmoothing()));
         }),
+        new("module stack: both orders of two forces on the left, a doubled module in the middle, one switched off on the right", DarkBackground, demo =>
+        {
+            demo.Play(new Vector3(-1.9f, 0.1f, 0f), CreateStack("Orbit then radial", new Color(120, 255, 170), radialFirst: false));
+            demo.Play(new Vector3(-1.9f, 0.1f, 0f), CreateStack("Radial then orbit", new Color(255, 110, 200), radialFirst: true));
+
+            ParticleEmitterDefinition doubled = CreateStack("Doubled orbit", new Color(255, 220, 120), radialFirst: false);
+            doubled.Modules.Add(CreateStackOrbit());
+            demo.Play(new Vector3(0.2f, 0.1f, 0f), doubled);
+
+            ParticleEmitterDefinition cut = CreateStack("Radial off", new Color(110, 190, 255), radialFirst: false);
+            cut.FindModule<RadialModule>().Enabled = false;
+            demo.Play(new Vector3(2.1f, 0.1f, 0f), cut);
+        }),
     };
 
     private const float TurnsPerSecond = 0.25f;
@@ -98,7 +113,8 @@ public sealed class ParticleModulesDemo : Demo
         "particles, for a dark smoke or a shadow that a normal blend cannot give. The forces pull, turn, spread or gather the " +
         "particles around a centre or an axis. Mesh particles tumble, follow their path or face the camera. Stretched billboards " +
         "draw rain and speed lines, and a ribbon shows where each particle passed, along straight segments or a smooth curve. " +
-        "A directional force pushes like a jet that turns with its emitter, or like a wind that does not.";
+        "A directional force pushes like a jet that turns with its emitter, or like a wind that does not. The last state shows " +
+        "what the stack of modules changes: the order of two forces, a module used twice and a module switched off.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new[]
     {
@@ -115,6 +131,8 @@ public sealed class ParticleModulesDemo : Demo
         "Ribbons: the tail of a comet ends after half a second and outlives it; the orbiting one stays vertical and tapers.",
         "Directional force: both emitters turn; the jet on the left sweeps around, the sparks on the right always leave to the right.",
         "Smoothed ribbon: the same fast circle with few points, broken on the left and round on the right.",
+        "Module stack: white where the two orders of the forces agree, green and pink where they part; the doubled orbit winds the " +
+        "yellow spiral tighter; with the radial force off, the blue sparks stay on their small circle.",
     };
 
     public override string DocumentationPath => "docs/engine/particle-system-features.md";
@@ -300,6 +318,32 @@ public sealed class ParticleModulesDemo : Demo
         });
         return emitter;
     }
+
+    /// <summary>
+    /// A rising spiral for the module stack: the radial force pushes away from an axis beside the one the sparks orbit, so the
+    /// order of the two forces changes their path.
+    /// </summary>
+    private static ParticleEmitterDefinition CreateStack(string name, Color color, bool radialFirst)
+    {
+        ParticleEmitterDefinition emitter = CreateSpark(name, color, 45f, 2.2f, 0.08f);
+        emitter.GetOrAddModule<ShapeModule>().ShapeType = ParticleShapeType.Circle;
+        emitter.GetOrAddModule<ShapeModule>().Radius = 0.15f;
+        emitter.GetOrAddModule<ShapeModule>().ArcDegrees = 1f;
+        emitter.GetOrAddModule<ShapeModule>().RotationDegrees = new Vector3(90f, 0f, 0f);
+        emitter.GetOrAddModule<AddVelocityModule>().Velocity = Vector3Range.Constant(new Vector3(0f, 1.1f, 0f));
+        var radial = new RadialModule
+        {
+            From = ParticleForceOrigin.Axis,
+            Center = new Vector3(0.7f, 0f, 0f),
+            Strength = FloatRange.Constant(1.1f),
+        };
+        OrbitModule orbit = CreateStackOrbit();
+        emitter.Modules.Add(radialFirst ? radial : orbit);
+        emitter.Modules.Add(radialFirst ? orbit : radial);
+        return emitter;
+    }
+
+    private static OrbitModule CreateStackOrbit() => new() { Strength = FloatRange.Constant(420f) };
 
     /// <summary>Slabs thrown up that tumble around a random axis; each contact with the ground takes half of their rotation.</summary>
     private static ParticleEmitterDefinition CreateDebris()

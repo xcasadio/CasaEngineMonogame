@@ -5599,6 +5599,12 @@
       "asset_type": "particle"
     },
     {
+      "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a20",
+      "name": "Spiral_ModuleStack",
+      "file_name": "Particles\\Spiral_ModuleStack.particle",
+      "asset_type": "particle"
+    },
+    {
       "id": "6f0a3f52-1f0e-4a57-9c7d-2d0c6c1b7a06",
       "name": "Debris_Tumble",
       "file_name": "Particles\\Debris_Tumble.particle",

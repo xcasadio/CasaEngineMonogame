@@ -104,11 +104,12 @@ Relecture : `revue-particle-module-stack-phase2-2027-01-02.md`.
 
 ## 3. Démo, documents, essai
 
-- [ ] ⏳ 3.1 Ajouter à `ParticleModulesDemo` un état qui montre le même effet avec un module doublé, un module coupé et deux ordres d'`orbit` et `radial`, et son `.particle`.
+- [x] ✅ 3.1 Ajouter à `ParticleModulesDemo` un état qui montre le même effet avec un module doublé, un module coupé et deux ordres d'`orbit` et `radial`, et son `.particle`.
   - Dépend de : 2.1.
   - Fichiers : `ParticleModulesDemo.cs`, `Projects/SampleProject/Particles/`.
   - Validation : démo lancée et capturée.
   - Commit : `feat(demos): show a particle module stack`
+  - Résultat (2027-01-02) : état 9 de `ParticleModulesDemo` et `Spiral_ModuleStack.particle` (les quatre variantes, les deux dernières coupées), avec sa référence de lecture. Démo lancée et capturée. L'écart entre les deux ordres reste petit (quelques pixels) : c'est l'effet réel d'un pas à 60 Hz. 1156 tests des particules réussis, 1 ignoré.
 - [ ] ⏳ 3.2 Mettre à jour les documents de « Documentation Impact » et y livrer la table des anciens et nouveaux membres C# (D8), dans `docs/engine/particle-system-features.md`.
   - Dépend de : 2.2, 3.1.
   - Fichiers : ceux de la proposition.

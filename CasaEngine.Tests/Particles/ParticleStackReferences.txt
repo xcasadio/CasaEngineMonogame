@@ -18,6 +18,7 @@ project:SampleProject/Particles/Rain_Stretched.particle 7168E4FEA05A4C55
 project:SampleProject/Particles/Ring_Orbit.particle 010EFA822FAD67E8
 project:SampleProject/Particles/SmokePuff_Minimal.particle 87E5210836296303
 project:SampleProject/Particles/SparkBurst_Additive.particle E6DAF89298D36DCD
+project:SampleProject/Particles/Spiral_ModuleStack.particle 9907C05FDBCF83D8
 project:SampleProject/Particles/Spiral_OrbitRadial.particle E40EFE90C13F6E85
 project:SampleProject/Particles/Whirl_Vortex.particle 616A151A260DD24E
 project:SampleProject/Particles/Wind_Directional.particle 77A8C84DFA7D3AEB
