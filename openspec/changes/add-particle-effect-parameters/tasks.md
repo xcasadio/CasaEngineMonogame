@@ -1,18 +1,19 @@
 # Tasks
 
-Branche : `feat/particle-module-stack`, après les tâches 1.1 à 2.2 d'`add-particle-module-stack`.
+Branche : `feat/particle-effect-parameters`, partie de `feat/particle-module-stack` après la clôture d'`add-particle-module-stack`.
 
-**Plan non approuvé : aucun code avant l'accord de l'auteur.**
+**Plan approuvé par l'auteur** (transmis par le coordinateur, 2027-01-02). Arrêt pour relecture à la fin de la phase 1.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche, un commit, qui contient la mise à jour de ce fichier. Après chaque tâche de code : builds des deux solutions et tests ciblés du domaine touché.
 
 ## 1. Runtime et formats
 
-- [ ] ⏳ 1.1 Déclarer les paramètres et les liens, les lire, les valider et les écrire dans `.particle`.
+- [x] ✅ 1.1 Déclarer les paramètres et les liens, les lire, les valider et les écrire dans `.particle`.
   - Dépend de : accord de l'auteur, `add-particle-module-stack` 2.2.
   - Fichiers : `CasaEngine/Framework/Particles/Authoring/`, `Serialization/`, `ParticleEffectAssetJsonWriter.cs`.
   - Validation : aller-retour, chaque refus avec son chemin, octets inchangés sans paramètre.
   - Commit : `feat(particles): declare the parameters of an effect`
+  - Résultat (2027-01-02) : `ParticleParameter`, `ParticleEffectAsset.Parameters`, `EmitterModule.Bindings` ; version 12 du `.particle`, écrite seulement avec un paramètre ou un lien, sinon 11. Acceptent un lien : les nombres, plages, vecteurs, couleurs, courbes et dégradés, sauf le décalage vers la caméra ; les entiers, interrupteurs, listes de choix, assets, salves et lissage de ruban n'en acceptent pas (`EmitterModuleSetting.Accepts`). Un `vector` multiplie un vecteur à trois composantes, une `color` une couleur ou un dégradé. Builds des deux solutions sans erreur, tests des particules et des panneaux réussis.
 - [ ] ⏳ 1.2 Lire les valeurs au début de chaque pas, et offrir `SetParameter`, `ResetParameter` et `TryGetParameter` sur le composant ; garder les valeurs d'une entité.
   - Dépend de : 1.1.
   - Fichiers : `Runtime/`, `ParticleSystemComponent.cs`, `EditorEntityJsonSerializer.cs`.

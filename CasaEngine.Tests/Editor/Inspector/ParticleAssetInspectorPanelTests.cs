@@ -984,8 +984,8 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("version"));
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("schema_version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, json.Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, json.Value<int>("schema_version"));
         }
     }
 
@@ -1026,7 +1026,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, json.Value<int>("version"));
             Assert.Equal(speed, (float?)json.SelectToken("emitters[0].modules[?(@.type == 'ground')].rest_speed"));
         }
     }
@@ -1130,7 +1130,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         void AssertSaved()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
 
         void Edit<T>(string row, T value)
@@ -1193,7 +1193,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         void AssertSaved()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
 
         void Edit<T>(string row, T value)
@@ -1408,7 +1408,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         void AssertVersion()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
     }
 
@@ -1511,7 +1511,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         void AssertVersion()
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle"))).Value<int>("version"));
         }
     }
 
@@ -1564,7 +1564,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error, force: true), error);
             JObject file = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, file.Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, file.Value<int>("version"));
             return file.SelectToken("emitters[0].modules[?(@.type == 'directional')]")!;
         }
     }
@@ -1599,7 +1599,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         {
             Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
             var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
-            Assert.Equal(ParticleEffectAsset.CurrentVersion, json.Value<int>("version"));
+            Assert.Equal(ParticleEffectAsset.ModuleStackVersion, json.Value<int>("version"));
             foreach (var emitter in Assert.IsType<JArray>(json["emitters"]))
             {
                 Assert.Equal(written, emitter["emitter_id"] != null);
