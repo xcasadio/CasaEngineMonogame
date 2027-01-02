@@ -52,6 +52,15 @@ internal static class EditorRemoteParticleCommands
                     asset_id = asset.Info.Id,
                     name = RemoteWorldModel.Truncate(effect.Name),
                     seed = effect.Seed,
+                    parameters = effect.Parameters.Select((parameter, index) => new
+                    {
+                        address = $"parameters[{index}]",
+                        name = parameter.Name,
+                        type = parameter.Type.ToString().ToLowerInvariant(),
+                        @default = DescribeDefault(parameter),
+                        min = parameter.Minimum,
+                        max = parameter.Maximum,
+                    }).ToList(),
                     emitters = effect.Emitters.Select((emitter, index) => new
                     {
                         index,
@@ -70,6 +79,9 @@ internal static class EditorRemoteParticleCommands
                             @fixed = module.Type.IsFixed,
                             keys = module.Type.Settings.Select(setting => setting.Key).ToList(),
                             settings = DescribeSettings(module),
+                            bindings = module.Bindings.ToDictionary(
+                                static binding => binding.Key,
+                                static binding => new { parameter = binding.Value.Parameter, mode = binding.Value.Mode.ToString().ToLowerInvariant() }),
                         }).ToList(),
                     }).ToList(),
                 });
@@ -77,7 +89,7 @@ internal static class EditorRemoteParticleCommands
 
         registry.Register(new RemoteCommand(
             "particle.set_property",
-            "Sets a particle value through the particle panel's undo history (history.undo with context = the particle id). Address: 'asset.name', 'asset.seed', 'emitterN.<setting>' (name, enabled, duration, start_delay, looping, max_particles, simulation_space) or 'emitterN.modules[M].<setting>' (a key particle.get lists, or enabled). The value is written as in a .particle file; a curve or a gradient also takes the name of a preset. Bounded like the inspector fields. The answer of a module switched off warns of what no longer works without it.",
+            "Sets a particle value through the particle panel's undo history (history.undo with context = the particle id). Address: 'asset.name', 'asset.seed', 'parameters[N].<key>' (name, type, default, min, max), 'emitterN.modules[M].bindings.<setting>' (value {\"parameter\":\"name\",\"mode\":\"multiply\"|\"replace\"}, or null to unbind), 'emitterN.<setting>' (name, enabled, duration, start_delay, looping, max_particles, simulation_space) or 'emitterN.modules[M].<setting>' (a key particle.get lists, or enabled). The value is written as in a .particle file; a curve or a gradient also takes the name of a preset. Bounded like the inspector fields. The answer of a module switched off warns of what no longer works without it.",
             "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"property\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"asset\",\"property\",\"value\"],\"additionalProperties\":false}",
             readOnly: false,
             destructive: false,
@@ -97,6 +109,44 @@ internal static class EditorRemoteParticleCommands
                 }
 
                 call.Succeed(new { asset_id = asset.Info.Id, property, warning });
+            }));
+
+        registry.Register(new RemoteCommand(
+            "particle.add_parameter",
+            "Declares a parameter of a particle effect, as one history entry. Its default is set with particle.set_property on parameters[N].default.",
+            "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"name\":{\"type\":\"string\"},\"type\":{\"type\":\"string\",\"enum\":[\"number\",\"vector\",\"color\"]}},\"required\":[\"asset\",\"name\",\"type\"],\"additionalProperties\":false}",
+            readOnly: false,
+            destructive: false,
+            call =>
+            {
+                RequireEditable(host);
+                RemoteAssetReference asset = OpenParticle(call, host);
+                string name = call.GetString("name", 128);
+                if (!host.TryAddParticleParameter(asset.Info.Id, name, call.GetString("type", 16), out string error))
+                {
+                    throw new RemoteArgumentException(error);
+                }
+
+                call.Succeed(new { asset_id = asset.Info.Id, name });
+            }));
+
+        registry.Register(new RemoteCommand(
+            "particle.remove_parameter",
+            "Removes a parameter of a particle effect, as one history entry. Refused, with the list, while a setting reads it.",
+            "{\"type\":\"object\",\"properties\":{\"asset\":" + AssetArgument + ",\"name\":{\"type\":\"string\"}},\"required\":[\"asset\",\"name\"],\"additionalProperties\":false}",
+            readOnly: false,
+            destructive: false,
+            call =>
+            {
+                RequireEditable(host);
+                RemoteAssetReference asset = OpenParticle(call, host);
+                string name = call.GetString("name", 128);
+                if (!host.TryRemoveParticleParameter(asset.Info.Id, name, out string error))
+                {
+                    throw new RemoteArgumentException(error);
+                }
+
+                call.Succeed(new { asset_id = asset.Info.Id, name });
             }));
 
         registry.Register(new RemoteCommand(
@@ -200,6 +250,14 @@ internal static class EditorRemoteParticleCommands
                 call.Succeed(new { component_id = component.Id });
             }));
     }
+
+    private static object DescribeDefault(ParticleParameter parameter)
+        => parameter.Type switch
+        {
+            ParticleParameterType.Number => parameter.DefaultNumber,
+            ParticleParameterType.Vector => new { x = parameter.DefaultVector.X, y = parameter.DefaultVector.Y, z = parameter.DefaultVector.Z },
+            _ => new { r = parameter.DefaultColor.R, g = parameter.DefaultColor.G, b = parameter.DefaultColor.B, a = parameter.DefaultColor.A },
+        };
 
     // The settings of a module as a file writes them; an optional one without a value is absent.
     private static JsonElement DescribeSettings(EmitterModule module)

@@ -187,6 +187,21 @@ public sealed class EditorRemoteParticleCommandsTests : IDisposable
     }
 
     [Fact]
+    public void The_Parameter_Commands_Reach_The_Panel_And_Refuse_With_Its_Message()
+    {
+        Guid id = Catalog("Particles/Parameters.particle");
+
+        Ok(Call("particle.add_parameter", new { asset = id.ToString(), name = "density", type = "number" }));
+        Ok(Call("particle.remove_parameter", new { asset = id.ToString(), name = "density" }));
+
+        Assert.Equal(["add parameter density number", "remove parameter density"], _host.ParticleModuleCalls);
+        _host.ParticleRefusal = "'density' is read by a setting";
+        RemoteError error = Call("particle.remove_parameter", new { asset = id.ToString(), name = "density" }).Error!;
+        Assert.Equal(RemoteErrorCodes.InvalidParams, error.Code);
+        Assert.Contains("read by a setting", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ModuleCommands_RefuseABadArgumentOrARefusedChange()
     {
         Guid id = Catalog("Particles/Fire.particle");

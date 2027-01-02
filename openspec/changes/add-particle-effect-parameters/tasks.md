@@ -43,11 +43,12 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Éditer les paramètres et les liens d'un `.particle`, avec les valeurs d'essai de l'aperçu, et les commandes à distance correspondantes.
+- [x] ✅ 2.1 Éditer les paramètres et les liens d'un `.particle`, avec les valeurs d'essai de l'aperçu, et les commandes à distance correspondantes.
   - Dépend de : 1.2.
   - Fichiers : `ParticleAssetInspectorPanel.cs`, `ParticlePreviewViewport.cs`, `EditorRemoteParticleCommands.cs`.
   - Validation : tests d'ajout, renommage, retrait refusé, lien, annulation, enregistrement et commandes.
   - Commit : `feat(editor): edit the parameters of a particle effect`
+  - Résultat (2027-01-02) : catégorie « parameters » du panneau, lien par réglage dans les modules, valeurs d'essai de l'aperçu hors historique, commandes `particle.add_parameter` et `particle.remove_parameter` (liste des commandes du guide de pilotage mise à jour). Tests éditeur et particules : 2009 réussis, 1 ignoré (`ParticleStackReferenceTests` non relancée, le runtime n'est pas touché). Captures faites avec la tâche 2.2.
 - [ ] ⏳ 2.2 Montrer les paramètres sur une entité et sur l'élément `particles` d'un `.vfx`, avec retour au défaut.
   - Dépend de : 1.3, 2.1.
   - Fichiers : Inspector d'entité, `EditorInspectorOptions.cs`, `VisualEffectAssetInspectorPanel.cs`.

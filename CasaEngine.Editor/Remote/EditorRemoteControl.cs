@@ -132,6 +132,12 @@ internal interface IEditorRemoteHost : IDebugRemoteHost
     /// <remarks><paramref name="warning"/> names what no longer works after the change, or is null.</remarks>
     bool TrySetParticleProperty(Guid assetId, string address, string rawValue, out string warning, out string error);
 
+    /// <summary>Declares a parameter in an open particle effect, through its panel's history.</summary>
+    bool TryAddParticleParameter(Guid assetId, string name, string type, out string error);
+
+    /// <summary>Removes a parameter that no setting reads.</summary>
+    bool TryRemoveParticleParameter(Guid assetId, string name, out string error);
+
     /// <summary>Adds a module to an emitter of an open particle effect, through its panel's history.</summary>
     bool TryAddParticleModule(Guid assetId, int emitterIndex, string typeKey, out int moduleIndex, out string error);
 

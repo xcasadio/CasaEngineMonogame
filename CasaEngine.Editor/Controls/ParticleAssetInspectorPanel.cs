@@ -288,6 +288,8 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
         // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
         _inspector?.CommitPendingEdit();
         _particleAsset = particleAsset;
+        _trialValues.Clear();
+        _particlePreview?.SetParameterValues(_trialValues);
         Selection.Reset();
         BuildSelectionProjection();
         Selection.Publish();
@@ -556,6 +558,7 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
                 CreateInt("Seed", () => (int)Math.Min(_particleAsset.Seed, int.MaxValue), 0, int.MaxValue, value => _particleAsset.Seed = (uint)value, (int)ParticleEffectAsset.DefaultSeed),
                 "Seed");
 
+            BuildParameters(builder);
         }
 
         var emitters = builder.Category("emitters", $"Emitters ({_particleAsset.Emitters.Count})");

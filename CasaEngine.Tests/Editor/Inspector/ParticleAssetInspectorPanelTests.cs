@@ -421,7 +421,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.True(inspector.IsSearchBoxVisible);
 
         // Nothing selected: the effect, its seed and its problems.
-        Assert.Equal(new[] { "asset", "emitters", "problems" }, InspectorAdoptionAssert.CategoryIds(inspector));
+        Assert.Equal(new[] { "asset", "parameters", "emitters", "problems" }, InspectorAdoptionAssert.CategoryIds(inspector));
         Assert.Equal("Fire", Prop<string>(rig, "asset/name").GetValue());
         Assert.IsType<MGButton>(CustomRow(rig, "emitters/add"));
         Assert.False(inspector.Tree.TryFind("emitters/emitter0", out _));
@@ -1718,6 +1718,193 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(2, rig.Asset.Emitters.Count);
         Assert.False(rig.Panel.IsDirty);
         Assert.False(EditorHistoryService.Current.TryGet(Context, out var stack) && stack.CanUndo);
+    }
+
+    private static int ModuleIndex(Rig rig, EmitterModuleType type) => rig.Emitter(0).Modules.FindIndex(module => module.Type == type);
+
+    private static ParticleParameterBinding Binding(Rig rig, EmitterModuleType type, string key)
+        => rig.Emitter(0).Modules[ModuleIndex(rig, type)].Bindings[key];
+
+    private static void Bind(Rig rig, EmitterModuleType type, string key, string parameter, ParticleBindingMode mode = ParticleBindingMode.Multiply)
+        => Assert.Null(rig.Panel.SetBinding(0, ModuleIndex(rig, type), key, parameter, mode));
+
+    [Fact]
+    public void A_Parameter_Is_Added_Bound_Renamed_And_Removed_Each_As_One_History_Entry()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+
+        Assert.Null(panel.AddParameter(out string name));
+        Assert.Equal("param1", name);
+        Bind(rig, EmitterModuleType.Rate, "rate", "param1");
+        Bind(rig, EmitterModuleType.Particle, "size", "param1");
+        Assert.Null(panel.RenameParameter("param1", "density"));
+
+        Assert.Equal("density", Assert.Single(rig.Asset.Parameters).Name);
+        Assert.Equal("density", Binding(rig, EmitterModuleType.Rate, "rate").Parameter);
+        Assert.Equal("density", Binding(rig, EmitterModuleType.Particle, "size").Parameter);
+        Stack().Undo();
+        Assert.Equal("param1", Assert.Single(rig.Asset.Parameters).Name);
+        Assert.Equal("param1", Binding(rig, EmitterModuleType.Rate, "rate").Parameter);
+        Assert.Equal("param1", Binding(rig, EmitterModuleType.Particle, "size").Parameter);
+        Stack().Redo();
+
+        Assert.Contains("Rate / Rate", panel.RemoveParameter("density"));
+        Assert.Contains("Particle / Size", panel.StatusMessage);
+        Assert.Single(rig.Asset.Parameters);
+
+        Assert.Null(panel.SetBinding(0, ModuleIndex(rig, EmitterModuleType.Rate), "rate", null, ParticleBindingMode.Multiply));
+        Assert.Null(panel.SetBinding(0, ModuleIndex(rig, EmitterModuleType.Particle), "size", null, ParticleBindingMode.Multiply));
+        Assert.Null(panel.RemoveParameter("density"));
+        Assert.Empty(rig.Asset.Parameters);
+        AssertEditsAndSaves(rig);
+        UndoAll();
+        Assert.Empty(rig.Asset.Parameters);
+        Assert.Empty(rig.Emitter(0).Modules[ModuleIndex(rig, EmitterModuleType.Rate)].Bindings);
+    }
+
+    [Fact]
+    public void A_Change_The_Effect_Could_Not_Hold_Is_Refused_And_Leaves_It_Alone()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.Null(panel.AddParameter(out _, requested: "power"));
+        Assert.Null(panel.AddParameter(out _, requested: "other"));
+        Bind(rig, EmitterModuleType.Rate, "rate", "power", ParticleBindingMode.Replace);
+        int entries = UndoCount();
+
+        Assert.NotNull(panel.RenameParameter("power", "two words"));
+        Assert.NotNull(panel.RenameParameter("power", "other"));
+        Assert.Contains("already has", panel.StatusMessage);
+        Assert.Contains("Rate / Rate", panel.SetParameterType("power", ParticleParameterType.Color));
+        Assert.NotNull(panel.SetBinding(0, ModuleIndex(rig, EmitterModuleType.Particle), "size", "power", ParticleBindingMode.Replace));
+        Assert.NotNull(panel.SetBinding(0, ModuleIndex(rig, EmitterModuleType.Particle), "size", "nobody", ParticleBindingMode.Multiply));
+
+        Assert.Equal("power", rig.Asset.Parameters[0].Name);
+        Assert.Equal(ParticleParameterType.Number, rig.Asset.Parameters[0].Type);
+        Assert.Equal(entries, UndoCount());
+    }
+
+    [Fact]
+    public void Removing_A_Bound_Module_Warns_Of_The_Link_That_Goes()
+    {
+        var rig = Open(modules: [EmitterModuleType.Gravity]);
+        using var panel = rig.Panel;
+        Assert.Null(panel.AddParameter(out _, requested: "weight"));
+        Bind(rig, EmitterModuleType.Gravity, "acceleration", "weight");
+
+        Assert.True(panel.TryRemoveModuleAt(0, ModuleIndex(rig, EmitterModuleType.Gravity), out string warning, out string error), error);
+
+        Assert.Contains("'weight'", warning);
+        Assert.Contains("read by no setting", warning);
+        Assert.Contains("'weight'", panel.StatusMessage);
+        Assert.Empty(rig.Emitter(0).Modules.Where(module => module.Type == EmitterModuleType.Gravity));
+        Stack().Undo();
+        Assert.Equal("weight", Binding(rig, EmitterModuleType.Gravity, "acceleration").Parameter);
+    }
+
+    [Fact]
+    public void A_Preview_Value_Is_Neither_Saved_Nor_Undone()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.Null(panel.AddParameter(out _, requested: "density"));
+        AssertEditsAndSaves(rig);
+        int entries = UndoCount();
+        Assert.True(panel.Selection.Select(panel.Selection.GetId("asset")));
+
+        Assert.True(Prop<float>(rig, "parameters/parameter0/trial").TrySetValue(3f));
+
+        Assert.Equal(ParticleParameterValue.From(3f), panel.TrialValues["density"]);
+        Assert.False(panel.IsDirty);
+        Assert.Equal(entries, UndoCount());
+        Assert.Equal(1f, rig.Asset.Parameters[0].DefaultNumber);
+        Assert.True(Prop<float>(rig, "parameters/parameter0/trial").TrySetValue(1f));
+        Assert.Empty(panel.TrialValues);
+    }
+
+    [Fact]
+    public void The_Rows_Of_A_Parameter_And_Of_A_Bound_Setting_Are_Shown()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.False(Has(rig, "emitters/emitter0/rate/rate_parameter"));
+        Assert.Null(panel.AddParameter(out _, requested: "density"));
+
+        Assert.True(Has(rig, "parameters/add"));
+        Assert.True(Prop<string>(rig, "parameters/parameter0/name").TrySetValue("amount"));
+        Assert.Equal("amount", rig.Asset.Parameters[0].Name);
+        Assert.True(Prop<bool>(rig, "parameters/parameter0/has_max").TrySetValue(true));
+        Assert.True(Prop<float>(rig, "parameters/parameter0/max").TrySetValue(4f));
+        Assert.Equal(4f, rig.Asset.Parameters[0].Maximum);
+        Assert.False(Prop<string>(rig, "parameters/parameter0/name").TrySetValue("two words"));
+
+        Assert.True(Has(rig, "emitters/emitter0/rate/rate_parameter"));
+        Assert.False(Has(rig, "emitters/emitter0/rate/rate_mode"));
+        Bind(rig, EmitterModuleType.Rate, "rate", "amount");
+        Assert.True(Prop<ParticleBindingMode>(rig, "emitters/emitter0/rate/rate_mode").TrySetValue(ParticleBindingMode.Replace));
+        Assert.Equal(ParticleBindingMode.Replace, Binding(rig, EmitterModuleType.Rate, "rate").Mode);
+    }
+
+    [Fact]
+    public void The_Addresses_Of_Parameters_And_Bindings_Are_Set_And_Survive_A_Save()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.True(panel.TryAddParameterByName("push", "vector", out string error), error);
+        Assert.True(panel.TryAddParameterByName("density", "number", out error), error);
+        string rate = ModuleAddress(rig, EmitterModuleType.Rate, "bindings.rate");
+
+        foreach ((string address, string value) in new[]
+        {
+            ("parameters[0].default", """{"x":1,"y":2,"z":3}"""), ("parameters[1].default", "2"), ("parameters[1].min", "0"),
+            ("parameters[1].max", "4"), ("parameters[1].name", "flow"), (rate, """{"parameter":"flow","mode":"replace"}"""),
+        })
+        {
+            Assert.True(panel.TryApplyPropertyValue(address, value, out error), $"{address}: {error}");
+        }
+
+        foreach ((string address, string value) in new[]
+        {
+            ("parameters[1].min", "9"), ("parameters[0].min", "1"), ("parameters[1].default", "\"much\""), ("parameters[2].name", "x"),
+            ("parameters[1].type", "2"), (rate, """{"mode":"multiply"}"""), (rate, """{"parameter":"flow","mode":"add"}"""),
+        })
+        {
+            Assert.False(panel.TryApplyPropertyValue(address, value, out _), address);
+        }
+
+        Assert.False(panel.TryAddParameterByName("flow", "number", out _));
+        Assert.False(panel.TryAddParameterByName("y", "texture", out _));
+        Assert.False(panel.TryRemoveParameterByName("flow", out error));
+        AssertEditsAndSaves(rig);
+        Assert.True(panel.ReloadFromDisk());
+        Assert.Equal(new Vector3(1f, 2f, 3f), rig.Asset.Parameters[0].DefaultVector);
+        Assert.Equal((2f, 0f, 4f), (rig.Asset.Parameters[1].DefaultNumber, rig.Asset.Parameters[1].Minimum, rig.Asset.Parameters[1].Maximum));
+        Assert.Equal(new ParticleParameterBinding("flow", ParticleBindingMode.Replace), Binding(rig, EmitterModuleType.Rate, "rate"));
+        Assert.True(panel.TryApplyPropertyValue(ModuleAddress(rig, EmitterModuleType.Rate, "bindings.rate"), "null", out error), error);
+        Assert.True(panel.TryRemoveParameterByName("flow", out error), error);
+    }
+
+    private static int UndoCount()
+    {
+        if (!EditorHistoryService.Current.TryGet(Context, out var stack))
+        {
+            return 0;
+        }
+
+        int count = 0;
+        while (stack.CanUndo)
+        {
+            stack.Undo();
+            count++;
+        }
+
+        for (int index = 0; index < count; index++)
+        {
+            stack.Redo();
+        }
+
+        return count;
     }
 
     [Fact]

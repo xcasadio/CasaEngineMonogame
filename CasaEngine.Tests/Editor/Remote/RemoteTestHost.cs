@@ -347,6 +347,20 @@ internal sealed class RemoteTestHost : IEditorRemoteHost
         return error == null;
     }
 
+    public bool TryAddParticleParameter(Guid assetId, string name, string type, out string error)
+    {
+        ParticleModuleCalls.Add($"add parameter {name} {type}");
+        error = ParticleRefusal;
+        return error == null;
+    }
+
+    public bool TryRemoveParticleParameter(Guid assetId, string name, out string error)
+    {
+        ParticleModuleCalls.Add($"remove parameter {name}");
+        error = ParticleRefusal;
+        return error == null;
+    }
+
     public bool TryAddParticleModule(Guid assetId, int emitterIndex, string typeKey, out int moduleIndex, out string error)
     {
         ParticleModuleCalls.Add($"add {emitterIndex} {typeKey}");
