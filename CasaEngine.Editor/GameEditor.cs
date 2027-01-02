@@ -12,6 +12,7 @@ using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.Dependencies;
 using CasaEngine.EditorServices.AssetPreview;
@@ -959,6 +960,47 @@ public partial class GameEditor : Game, IObservableUpdate
             $"[Editor] Reloaded material asset='{e.RelativePath}' id='{materialAssetId}' affectedMaterials={hotReloadMetrics.AffectedMaterialCount} invalidatedRuntimeMaterials={hotReloadMetrics.InvalidatedRuntimeMaterialCount} invalidatedAuthoringMaterials={hotReloadMetrics.InvalidatedAuthoringMaterialCount} refreshedStaticModelComponents={hotReloadMetrics.RefreshedStaticModelComponentCount} recalculatedOverrideSlots={hotReloadMetrics.RecalculatedOverrideSlotCount} authoringCacheHits={hotReloadMetrics.AuthoringMaterialCacheHitCount} authoringCacheMisses={hotReloadMetrics.AuthoringMaterialCacheMissCount} invalidatedViews={hotReloadMetrics.InvalidatedViewCount} elapsedMs={hotReloadMetrics.ElapsedMilliseconds:F2}");
     }
 
+    // A .matdef file changed, or was added to the catalog. A file that cannot be read keeps the last valid type (the
+    // registry says why), and nothing is drawn again.
+    private void ReloadProjectMaterialDefinition(Guid definitionAssetId)
+    {
+        if (!MaterialDefinitionRegistry.ReloadProjectDefinition(definitionAssetId, out string failure))
+        {
+            if (failure != null)
+            {
+                EditorDiagnosticsBuffer.Append(LogVerbosity.Error, $"[Editor] {failure}");
+            }
+
+            return;
+        }
+
+        string definitionId = definitionAssetId.ToString();
+        MaterialDefinitionEditorRegistry.Default.Forget(definitionId);
+        _editorRuntime?.ReloadMaterialDefinition(definitionAssetId);
+
+        foreach (var materialInspectorPanel in _materialInspectorPanels.Values)
+        {
+            if (!string.Equals(materialInspectorPanel.LoadedMaterialAsset?.DefinitionId, definitionId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            materialInspectorPanel.CommitPendingEdit();
+            if (!materialInspectorPanel.IsDirty)
+            {
+                ReadMaterialInspectorPanelAgain(materialInspectorPanel);
+            }
+            else if (materialInspectorPanel.ApplyDefinitionChange()
+                     && TryGetMaterialInspectorPanelId(materialInspectorPanel, out var panelId))
+            {
+                // Its entries may write a value the new type does not take.
+                _editorHistory.Clear(new EditorHistoryContext(EditorHistoryContextKind.Material, panelId));
+            }
+        }
+
+        EditorDiagnosticsBuffer.Append(LogVerbosity.Info, $"[Editor] Material definition '{definitionId}' read again.");
+    }
+
     private void HandleSavedSpriteAsset(EditorAssetSavedEventArgs e)
     {
         SpriteData savedSpriteAsset = TryGetSavedSpriteAssetForHotReload(e);
@@ -1285,7 +1327,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _shaderSourceHotReloadService.Reconfigure();
 
         // ADR-0297: the project's source effects are compiled before the first world can acquire them.
-        _projectEffectService ??= new EditorProjectEffectService(() => _editorRuntime?.AssetContentManager);
+        _projectEffectService ??= new EditorProjectEffectService(
+            () => _editorRuntime?.AssetContentManager, ReloadProjectMaterialDefinition);
         _projectEffectService.Reconfigure();
         EnsureShellChromeInitialized();
         EnsureDockHostInitialized();

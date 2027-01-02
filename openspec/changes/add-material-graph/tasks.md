@@ -71,12 +71,14 @@ Tailles : S petite, M moyenne, L grande.
   - Commit : `feat(materials): draw the materials of a project type`
   - Fait le 2027-01-02. Tests GPU avec un `.fx` écrit à la main : deux matériaux dans les deux ordres, valeur par objet, temps du monde, filtrage rendu au dessin suivant (rouge sans la restauration), `Bind` sans allocation. `CasaEngine.Tests.Rendering` et les tests du gabarit : 3183 passés, dont les images des matériaux intégrés.
   - Choix d'écriture : le filtrage de chaque emplacement est gardé avant un effet propre à un matériau et rétabli après, au lieu d'oublier l'état de `RenderStateCache` ; un paramètre d'effet d'une autre forme que le réglage n'est pas écrit et un avertissement le dit ; un effet écrit à la main sans les noms de technique est dessiné avec sa première technique.
-- [ ] ⏳ 1.3 (M) Recharger dans l'éditeur un `.matdef` modifié et un `.fx` ou `.matdef` ajouté, sans rouvrir le projet ; garder la dernière définition valide.
+- [ ] 🧪 1.3 (M) Recharger dans l'éditeur un `.matdef` modifié et un `.fx` ou `.matdef` ajouté, sans rouvrir le projet ; garder la dernière définition valide.
   - Dépend de : 1.2.
   - Fichiers : `EditorProjectEffectService.cs`, `ProjectEffectSet.cs`, `MaterialDependencyIndex.cs`, `CasaEngineGame.cs`.
   - Tests : scénarios « Réglage ajouté » et « Fichier cassé » ; effet ajouté puis retiré ; matériaux enfants redessinés.
   - Documentation : `docs/engine/material-hot-reload-flow.md`, `docs/engine/project-effect-cache.md`, dont la limite sur un effet ajouté.
   - Commit : `feat(editor): reload project material types`
+  - Fait, tests verts. L'attente de `mgfxc` est bornée à 2 minutes (`ProcessLauncher.DefaultRunTimeout`, motif de `CasaEngine.Processes`).
+  - 🧪 : le branchement dans l'éditeur ouvert (Inspector relu, vues redessinées) n'est pas encore essayé ; essai prévu avec l'exemple de 1.6.
 - [ ] ⏳ 1.4 (M) Éditer et créer : lignes de l'Inspector dans l'ordre du fichier, états fixés par le type en lecture seule, temps qui avance dans l'aperçu, « Create Material » sur un `.matdef`, `material.create` et `material.set_render_states` (D15).
   - Dépend de : 1.3.
   - Fichiers : `MaterialDefinitionEditorRegistry.cs`, `MaterialAssetInspectorPanel.cs`, `MaterialPreviewViewport.cs`, menu du Content Browser, `EditorRemoteMaterialCommands.cs`.

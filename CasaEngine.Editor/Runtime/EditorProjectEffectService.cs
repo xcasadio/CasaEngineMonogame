@@ -4,6 +4,8 @@ using System.IO;
 using System.Threading.Tasks;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Log;
+using CasaEngine.EditorServices;
+using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Shaders;
 
@@ -21,6 +23,9 @@ namespace CasaEngine.Editor.Runtime;
 /// finished compilations: the shared instance of the editor's game is replaced, so the next acquisition (in editing or in
 /// Play, which share the editor runtime's <see cref="AssetContentManager"/>) gets the new effect. The mesh renderers draw the new one
 /// from the next frame (ADR-0512); another handle already held keeps the old one (ADR-0037). A failure goes to the editor diagnostics and, once per save, to the Logs tab; the hold on the last good instance stays.</description></item>
+/// <item><description>Follows the catalog: an effect added to it is compiled, one removed from it gives its hold back.</description></item>
+/// <item><description>Watches the <c>.matdef</c> files too: a catalogued one that changed, or that was just added, is handed
+/// to the callback given to the constructor, on the game thread.</description></item>
 /// </list>
 /// </summary>
 internal sealed class EditorProjectEffectService : IDisposable
@@ -34,6 +39,9 @@ internal sealed class EditorProjectEffectService : IDisposable
     private readonly HashSet<ProjectEffectSet.Entry> _compiling = new();
     private readonly HashSet<ProjectEffectSet.Entry> _changedWhileCompiling = new();
     private readonly List<ProjectEffectSet.Entry> _affected = new();
+    private readonly Action<Guid> _materialDefinitionChanged;
+    private readonly HashSet<Guid> _addedDefinitions = new();
+    private bool _catalogChanged;
     private ProjectEffectSet _effects;
     private FileSystemWatcher _watcher;
     private string _projectRoot;
@@ -58,8 +66,9 @@ internal sealed class EditorProjectEffectService : IDisposable
         public Exception Error { get; }
     }
 
-    public EditorProjectEffectService(Func<AssetContentManager> assetContentManagerProvider)
+    public EditorProjectEffectService(Func<AssetContentManager> assetContentManagerProvider, Action<Guid> materialDefinitionChanged)
     {
+        _materialDefinitionChanged = materialDefinitionChanged ?? throw new ArgumentNullException(nameof(materialDefinitionChanged));
         _assetContentManagerProvider = assetContentManagerProvider ?? throw new ArgumentNullException(nameof(assetContentManagerProvider));
     }
 
@@ -81,12 +90,9 @@ internal sealed class EditorProjectEffectService : IDisposable
 
         _projectRoot = Path.GetFullPath(projectRoot);
         _effects = new ProjectEffectSet(assetContentManager, _projectRoot, AssetCatalog.AssetInfos, EditorDiagnosticsBuffer.Append);
-        if (_effects.Entries.Count == 0)
-        {
-            return;
-        }
-
         _effects.CompileStaleAndAcquire();
+        EditorAssetCatalogService.AssetAdded += OnAssetAdded;
+        EditorAssetCatalogService.AssetRemoved += OnAssetRemoved;
 
         _watcher = new FileSystemWatcher(_projectRoot)
         {
@@ -119,15 +125,34 @@ internal sealed class EditorProjectEffectService : IDisposable
         ApplyCompletedCompilations();
 
         string[] changedRelativePaths = DrainPendingChangedRelativePaths();
-        if (changedRelativePaths.Length == 0)
+        Guid[] addedDefinitions = DrainCatalogChanges(out bool catalogChanged);
+        if (changedRelativePaths.Length == 0 && !catalogChanged)
         {
             return;
         }
 
         _affected.Clear();
+
+        // A moved or deleted source changes its file before or without a catalog event: the set follows both.
+        _effects.Synchronize(AssetCatalog.AssetInfos, _affected);
         for (int i = 0; i < changedRelativePaths.Length; i++)
         {
-            _effects.CollectAffected(changedRelativePaths[i], _affected);
+            if (IsMaterialDefinitionFile(changedRelativePaths[i]))
+            {
+                if (TryFindDefinition(changedRelativePaths[i], out Guid definitionId))
+                {
+                    _materialDefinitionChanged(definitionId);
+                }
+            }
+            else
+            {
+                _effects.CollectAffected(changedRelativePaths[i], _affected);
+            }
+        }
+
+        for (int i = 0; i < addedDefinitions.Length; i++)
+        {
+            _materialDefinitionChanged(addedDefinitions[i]);
         }
 
         for (int i = 0; i < _affected.Count; i++)
@@ -141,6 +166,8 @@ internal sealed class EditorProjectEffectService : IDisposable
     /// <summary>Stops watching and gives back every hold of the current project. Called when a project closes.</summary>
     public void Shutdown()
     {
+        EditorAssetCatalogService.AssetAdded -= OnAssetAdded;
+        EditorAssetCatalogService.AssetRemoved -= OnAssetRemoved;
         DisposeWatcher();
 
         lock (_syncRoot)
@@ -149,6 +176,8 @@ internal sealed class EditorProjectEffectService : IDisposable
             _generation++;
             _pendingChangedRelativePaths.Clear();
             _completed.Clear();
+            _addedDefinitions.Clear();
+            _catalogChanged = false;
         }
 
         _compiling.Clear();
@@ -225,6 +254,14 @@ internal sealed class EditorProjectEffectService : IDisposable
             }
 
             _compiling.Remove(compilation.Entry);
+
+            // Removed from the project while it was compiling.
+            if (!_effects.Contains(compilation.Entry))
+            {
+                _changedWhileCompiling.Remove(compilation.Entry);
+                continue;
+            }
+
             if (compilation.Error != null)
             {
                 _effects.ReportCompilationError(compilation.Entry, compilation.Error);
@@ -239,6 +276,59 @@ internal sealed class EditorProjectEffectService : IDisposable
                 StartCompilation(compilation.Entry);
             }
         }
+    }
+
+    private void OnAssetAdded(object sender, AssetInfo assetInfo)
+    {
+        lock (_syncRoot)
+        {
+            _catalogChanged = true;
+            if (IsMaterialDefinitionFile(assetInfo.FileName))
+            {
+                _addedDefinitions.Add(assetInfo.Id);
+            }
+        }
+    }
+
+    private void OnAssetRemoved(object sender, AssetInfo assetInfo)
+    {
+        lock (_syncRoot)
+        {
+            _catalogChanged = true;
+        }
+    }
+
+    private Guid[] DrainCatalogChanges(out bool catalogChanged)
+    {
+        lock (_syncRoot)
+        {
+            catalogChanged = _catalogChanged;
+            _catalogChanged = false;
+            if (_addedDefinitions.Count == 0)
+            {
+                return Array.Empty<Guid>();
+            }
+
+            var added = new Guid[_addedDefinitions.Count];
+            _addedDefinitions.CopyTo(added);
+            _addedDefinitions.Clear();
+            return added;
+        }
+    }
+
+    private static bool TryFindDefinition(string relativePath, out Guid definitionId)
+    {
+        foreach (AssetInfo assetInfo in AssetCatalog.AssetInfos)
+        {
+            if (string.Equals(assetInfo.FileName.Replace('\\', '/'), relativePath, StringComparison.OrdinalIgnoreCase))
+            {
+                definitionId = assetInfo.Id;
+                return true;
+            }
+        }
+
+        definitionId = Guid.Empty;
+        return false;
     }
 
     private void OnWatcherChanged(object sender, FileSystemEventArgs e)
@@ -259,7 +349,8 @@ internal sealed class EditorProjectEffectService : IDisposable
     private void QueueChangedFile(string fullPath)
     {
         string projectRoot = _projectRoot;
-        if (projectRoot == null || string.IsNullOrWhiteSpace(fullPath) || !IsWatchedEffectFile(fullPath))
+        if (projectRoot == null || string.IsNullOrWhiteSpace(fullPath)
+            || !(IsWatchedEffectFile(fullPath) || IsMaterialDefinitionFile(fullPath)))
         {
             return;
         }
@@ -315,6 +406,9 @@ internal sealed class EditorProjectEffectService : IDisposable
         return string.Equals(extension, ".fx", StringComparison.OrdinalIgnoreCase)
             || string.Equals(extension, ".fxh", StringComparison.OrdinalIgnoreCase);
     }
+
+    internal static bool IsMaterialDefinitionFile(string path)
+        => string.Equals(Path.GetExtension(path), Constants.FileNameExtensions.MaterialDefinition, StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsUnderExcludedFolder(string relativePath)
     {

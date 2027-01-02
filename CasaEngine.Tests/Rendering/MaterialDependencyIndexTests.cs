@@ -40,6 +40,27 @@ public class MaterialDependencyIndexTests
     }
 
     [Fact]
+    public void GetMaterialAssetIdsOfDefinition_GivesItsMaterialsAndThoseThatInheritFromThem()
+    {
+        using var scope = new TestProjectScope();
+        Guid definitionId = Guid.NewGuid();
+        Guid materialId = Guid.NewGuid();
+        Guid childId = Guid.NewGuid();
+        Guid otherId = Guid.NewGuid();
+        scope.WriteMaterial(Path.Combine("Materials", "Shield.material"), materialId, "Shield", Guid.Empty);
+        scope.WriteMaterial(Path.Combine("Materials", "Child.material"), childId, "Child", materialId);
+        scope.WriteMaterial(Path.Combine("Materials", "Other.material"), otherId, "Other", Guid.Empty);
+        string path = Path.Combine(scope.ProjectPath, "Materials", "Shield.material");
+        var document = JObject.Parse(File.ReadAllText(path));
+        document["definition_id"] = definitionId.ToString();
+        File.WriteAllText(path, document.ToString());
+
+        var affected = new MaterialDependencyIndex().GetMaterialAssetIdsOfDefinition(definitionId);
+
+        Assert.Equal(new HashSet<Guid> { materialId, childId }, affected);
+    }
+
+    [Fact]
     public void RefreshMaterialDependency_RewiresParentRelationshipWithoutRebuild()
     {
         using var scope = new TestProjectScope();

@@ -1,10 +1,10 @@
 # Project material types (`.matdef`)
 
 > **Status:** Partial
-> **Verified against:** `48a89428c` with the change that reads `.matdef` files
+> **Verified against:** `4526ea663` with the change that reloads the files in the editor
 > **Verification:** code, build, tests, manual check missing
-> **Summary:** A project declares a material type in a JSON file: its parameters, its effect and, if wanted, how its surface is drawn. This page covers the file, how it is read, how its materials are drawn and what happens to a `.material` when the type changes. Reloading the file and editing it in the Inspector are not implemented yet.
-> **Code:** `CasaEngine/Framework/Materials/Definitions/`, `CasaEngine/Framework/Materials/Serialization/ProjectMaterialDefinitionJsonSerializer.cs`, `CasaEngine/Framework/Materials/Runtime/ParameterMaterial.cs`, `CasaEngine.EditorServices/Materials/ProjectMaterialDefinitionJsonWriter.cs`
+> **Summary:** A project declares a material type in a JSON file: its parameters, its effect and, if wanted, how its surface is drawn. This page covers the file, how it is read, how its materials are drawn and what happens to a `.material` when the type changes. Editing it in the Inspector is not implemented yet.
+> **Code:** `CasaEngine/Framework/Materials/Definitions/`, `CasaEngine/Framework/Materials/Serialization/ProjectMaterialDefinitionJsonSerializer.cs`, `CasaEngine/Framework/Materials/Runtime/ParameterMaterial.cs`, `CasaEngine.EditorServices/Materials/ProjectMaterialDefinitionJsonWriter.cs`, `CasaEngine.Editor/Runtime/EditorProjectEffectService.cs`
 
 ## Objective
 
@@ -47,6 +47,8 @@ A file is refused, with a message that names the file and the field, when: the v
 
 `MaterialDefinitionRegistry` reads a `.matdef` on the first demand of its id, through the asset catalog, and keeps it until the catalog is cleared or loaded again. A file that cannot be read is reported once; loading a material that uses it fails with the same message. Project types are not listed in `MaterialDefinitionRegistry.All`.
 
+In the editor, a catalogued `.matdef` that is saved, or added to the catalog, is read again without reopening the project: the materials of the type and those that inherit from them are compiled and drawn again ([material-hot-reload-flow.md](material-hot-reload-flow.md)). A file that cannot be read any more is reported, and the last valid type stays in use.
+
 ## How its materials are drawn
 
 Every project type is drawn by one runtime class, `ParameterMaterial`, through the effect of the type. Static models only.
@@ -67,7 +69,7 @@ For a project type only, a value of a `.material` whose key the type no longer h
 
 - Static models only.
 - Shadows and the scene depth ignore what the effect cuts out; `cast_shadows` set to `false` in the `.material` removes the shadow.
-- A change to the file is seen only after the project is reopened.
+- Only the editor reads a changed file again; a game that runs keeps the types it read.
 - The editor has no rows, creation command or writer screen for these files; they are written by hand.
 
 ## Links

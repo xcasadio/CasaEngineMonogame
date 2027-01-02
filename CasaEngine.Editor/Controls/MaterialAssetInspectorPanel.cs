@@ -204,6 +204,27 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
     internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
 
+    /// <summary>
+    /// The type of the loaded material was read again while the panel holds unsaved changes: the values the new type does not
+    /// take are dropped, and the rows are built again.
+    /// </summary>
+    /// <returns>True when a value was dropped.</returns>
+    internal bool ApplyDefinitionChange()
+    {
+        if (_materialAsset == null)
+        {
+            return false;
+        }
+
+        // Setting the type again drops the values it does not take.
+        int valueCount = _materialAsset.PropertyValues.Count;
+        _materialAsset.DefinitionId = _materialAsset.DefinitionId;
+
+        RefreshInspector();
+        _materialPreview?.RefreshMaterialAsset();
+        return _materialAsset.PropertyValues.Count != valueCount;
+    }
+
     public bool ReloadFromDisk()
     {
         if (string.IsNullOrWhiteSpace(_loadedRelativePath))

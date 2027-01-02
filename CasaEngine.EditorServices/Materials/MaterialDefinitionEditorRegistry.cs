@@ -50,6 +50,15 @@ public sealed class MaterialDefinitionEditorRegistry
         return _sectionsByDefinitionId[MaterialDefinitionRegistry.GetRequiredById(materialDefinitionId).Id];
     }
 
+    /// <summary>Drops the rows built for a type that was read again.</summary>
+    public void Forget(string materialDefinitionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(materialDefinitionId);
+
+        _descriptorsByDefinitionId.Remove(materialDefinitionId);
+        _sectionsByDefinitionId.Remove(materialDefinitionId);
+    }
+
     private static MaterialPropertyDescriptor[] BuildDescriptors(MaterialDefinition definition)
     {
         var descriptors = new MaterialPropertyDescriptor[definition.Properties.Count];

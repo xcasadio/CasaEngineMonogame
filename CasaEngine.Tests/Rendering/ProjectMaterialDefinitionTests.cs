@@ -64,6 +64,44 @@ public sealed class ProjectMaterialDefinitionTests : IDisposable
     }
 
     [Fact]
+    public void AParameterAddedToTheFile_HasItsRowOnceTheTypeIsReadAgain()
+    {
+        Publish(Shield);
+        var rows = new MaterialDefinitionEditorRegistry();
+        Assert.Equal(3, rows.GetDescriptors(DefinitionId.ToString()).Count);
+        var added = JsonHelper.ParseObject(Shield);
+        ((JArray)added["parameters"]!).Add(JObject.Parse(
+            """{ "key": "speed", "name": "Speed", "type": "Float", "shader_parameter": "P_speed", "default": 2 }"""));
+        File.WriteAllText(Path.Combine(_folder, "shield.matdef"), added.ToString());
+
+        Assert.True(MaterialDefinitionRegistry.ReloadProjectDefinition(DefinitionId, out var failure));
+        rows.Forget(DefinitionId.ToString());
+
+        Assert.Null(failure);
+        Assert.Contains(rows.GetDescriptors(DefinitionId.ToString()), row => row.Definition.Key == "speed");
+        Assert.Equal(MaterialValue.FromFloat(2f), LoadMaterial("{}").GetPropertyValueOrDefault("speed"));
+    }
+
+    [Fact]
+    public void AFileThatCannotBeReadAnyMore_KeepsTheLastValidType()
+    {
+        Publish(Shield);
+        var material = LoadMaterial("""{ "power": 5 }""");
+        var valid = material.GetRequiredDefinition();
+        File.WriteAllText(Path.Combine(_folder, "shield.matdef"), "{ \"version\": 1,");
+
+        Assert.False(MaterialDefinitionRegistry.ReloadProjectDefinition(DefinitionId, out var failure));
+
+        Assert.Contains("shield.matdef", failure);
+        Assert.Same(valid, material.GetRequiredDefinition());
+        Assert.Same(valid, LoadMaterial("{}").GetRequiredDefinition());
+
+        File.WriteAllText(Path.Combine(_folder, "shield.matdef"), Shield);
+        Assert.True(MaterialDefinitionRegistry.ReloadProjectDefinition(DefinitionId, out _));
+        Assert.NotSame(valid, material.GetRequiredDefinition());
+    }
+
+    [Fact]
     public void AMaterialOfAProjectType_ReadsItsValuesAndTheDefaults()
     {
         Publish(Shield);

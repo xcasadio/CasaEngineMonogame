@@ -103,6 +103,34 @@ public static class MaterialDefinitionRegistry
         }
     }
 
+    /// <summary>
+    /// Reads again the type of the <c>.matdef</c> file <paramref name="assetId"/>. When the file cannot be read, the last
+    /// valid type stays in use and <paramref name="failure"/> says why.
+    /// </summary>
+    /// <returns>True when a type was read.</returns>
+    public static bool ReloadProjectDefinition(Guid assetId, out string failure)
+    {
+        lock (Sync)
+        {
+            ProjectDefinitions.Remove(assetId, out var previous);
+            ProjectFailures.Remove(assetId);
+            WarnedValues.Clear();
+
+            if (TryGetProjectDefinition(assetId.ToString(), out _, out failure))
+            {
+                return true;
+            }
+
+            if (previous != null)
+            {
+                ProjectDefinitions.Add(assetId, previous);
+                ProjectFailures.Remove(assetId);
+            }
+
+            return false;
+        }
+    }
+
     internal static bool ShouldWarnIgnoredValue(Guid materialAssetId, string key)
     {
         lock (Sync)

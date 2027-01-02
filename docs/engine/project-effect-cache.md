@@ -1,7 +1,7 @@
 # Project effects kept as source, loaded from a derived cache (ADR-0297)
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the live reload of a recompiled project effect against `ed0d5c36c` with the change that makes it (not seen in the running editor); the includes followed after a failed compilation against `d40b934eb` with the change that adds them (tests, not seen in the running editor); mgfxc 3.8.5.1, format version 2 and the path written in the code against `d545fb0b0` with the change that makes them
+> **Verified against:** `b254d97dd`; the live reload of a recompiled project effect against `ed0d5c36c` with the change that makes it (not seen in the running editor); the includes followed after a failed compilation against `d40b934eb` with the change that adds them (tests, not seen in the running editor); mgfxc 3.8.5.1, format version 2 and the path written in the code against `d545fb0b0` with the change that makes them; the effects added and removed while the project is open, and the time limit of the compiler, against `4526ea663` with the change that adds them (tests, not seen in the running editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** A project may catalogue an `Effect` as its text source `.fx`. The tooling compiles it into `<project root>/.cache/effects/<path>.cfx`, marked with the SHA-256 of the source and of its includes; the runtime loads that derived file and never compiles, and refuses a missing or stale one. The editor compiles the stale effects when a project opens, compiles again on every save of a `.fx` or `.fxh` of the project, and replaces the shared instance: the mesh materials draw it from the next frame, and the next acquisition gets it.
 > **Code:** `CasaEngine.Shaders/ProjectEffectCache.cs`, `CasaEngine/Framework/Assets/Loaders/EffectLoader.cs`, `CasaEngine/Framework/Assets/Loaders/CompiledEffectCacheFile.cs`, `CasaEngine.Editor/Runtime/EditorProjectEffectService.cs`, `CasaEngine.Editor/Runtime/ProjectEffectSet.cs`
@@ -30,7 +30,7 @@ game.ScreenFeedbackComponent.Service.Start(ripple.Asset);
 
 Includes (`#include "Ripple.fxh"`) are resolved by `mgfxc` relative to the source. `.fxh` files are not catalogued.
 
-`mgfxc` is the one committed in `CasaEngine.Shaders/mgfxc/`, of the same version as MonoGame ([ADR-0522](../decisions/0522-the-embedded-shader-compiler-is-mgfxc-3-8-5-1.md)); nothing is downloaded or installed to compile. `ShaderCompiler` runs it from the folder of the source with the file name only, so that the compiled code holds no path of the machine.
+`mgfxc` is the one committed in `CasaEngine.Shaders/mgfxc/`, of the same version as MonoGame ([ADR-0522](../decisions/0522-the-embedded-shader-compiler-is-mgfxc-3-8-5-1.md)); nothing is downloaded or installed to compile. `ShaderCompiler` runs it from the folder of the source with the file name only, so that the compiled code holds no path of the machine. A compiler that has not ended after 2 minutes (`ProcessLauncher.DefaultRunTimeout`) is stopped with the processes it started, and the compilation fails.
 
 ## The derived file
 
@@ -76,6 +76,8 @@ The check runs when the asset is read from disk: at the first acquisition, or af
 2. A `FileSystemWatcher` on the project root queues the `.fx` and `.fxh` changes, except under `.cache/`, `.casaeditor/`, `bin/` and `obj/`. The changed path is matched against the source of each catalogued effect and against the includes listed in its derived file. After a failed compilation it is also matched against the includes read from the source (`#include` lines, followed from file to file), so that a faulty include is followed even when the effect never compiled. The affected effects are compiled on a worker thread; a change during a compilation compiles the effect once more afterwards.
 3. On the game thread, a successful compilation is read back through the loader (`LoadCopy<Effect>`), then `AssetContentManager.Replace<Effect>` swaps the shared instance: the next `Acquire`, in editing or in Play (both use the editor runtime's `AssetContentManager`), gets the new effect. A failed compilation goes to the diagnostics with its line, and once per save to the **Logs** tab ([material-hot-reload-flow.md](material-hot-reload-flow.md)); the previous derived file is kept.
 
+4. An effect added to the catalogue while the project is open (`EditorAssetCatalogService.AssetAdded`) is compiled at the next frame, as a changed one. An effect removed from the catalogue, or listed under another file, gives its hold back.
+
 **Last good effect.** For each source effect the service holds a handle on the last good instance. While it is held, `CollectUnreferenced` keeps the instance and `Acquire` returns it from memory. So a failed compilation, followed by a world change and an `Acquire`, still gives the last good effect, although the `.cfx` on disk is stale. Only a load from disk, outside the editor, refuses it.
 
 ## Limits
@@ -84,7 +86,7 @@ The check runs when the asset is read from disk: at the first acquisition, or af
 - If an effect never compiled since the project was opened, there is no good instance: its acquisition raises the error above.
 - A project effect recompiled while the game runs is drawn from the next frame by the mesh materials that name it ([ADR-0512](../decisions/0512-a-recompiled-project-effect-is-drawn-without-a-restart.md)). Code that holds the effect itself, such as an active full-screen pass or a game that acquires it, keeps the old one until it acquires it again.
 - The compile writes a temporary file deleted only on the normal path, decodes `mgfxc` output as ASCII (a non-ASCII project path corrupts the `Dependency:` lines) and catches only `InvalidOperationException` (D11).
-- An effect added to the catalogue while the project is open is picked up the next time the project is presented.
+- A file copied into the project folder by another program is not in the catalogue, so it is not compiled until it is imported.
 - Only the `DesktopGL` profile, with no `defines` variants (the `ProjectEffectSet` constructor takes `TargetPlatform.DesktopGL` by default). The shader-source hot reload of the built-in effects compiles for `DesktopGL` too (`EditorShaderSourceHotReloadService`); it was not seen in a running editor (manual check missing). No command-line tool rebuilds the cache without the editor. A project copied by hand without its `.cache/` fails at load. Publishing compiles each catalogued `.fx` to a `.mgfxc` in the published copy, changes only the `file_name` of its entry, and ships no source ([ADR-0602](../decisions/0602-a-published-game-is-a-folder-assembled-from-its-project.md)).
 
 ## Proof

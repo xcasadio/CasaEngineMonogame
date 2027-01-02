@@ -8,6 +8,7 @@ namespace CasaEngine.Framework.Materials.Authoring;
 internal sealed class MaterialDependencyIndex
 {
     private readonly Dictionary<Guid, Guid> _parentByMaterialId = new();
+    private readonly Dictionary<Guid, Guid> _definitionByMaterialId = new();
     private readonly Dictionary<Guid, HashSet<Guid>> _childrenByParentMaterialId = new();
     private string _indexedProjectPath;
     private int _indexedMaterialAssetCount = -1;
@@ -43,6 +44,23 @@ internal sealed class MaterialDependencyIndex
         return affectedMaterialAssetIds;
     }
 
+    /// <summary>The materials of the project type of the <c>.matdef</c> file, and the materials that inherit from them.</summary>
+    public HashSet<Guid> GetMaterialAssetIdsOfDefinition(Guid definitionAssetId)
+    {
+        EnsureInitialized();
+
+        var affected = new HashSet<Guid>();
+        foreach (var pair in _definitionByMaterialId)
+        {
+            if (pair.Value == definitionAssetId)
+            {
+                affected.UnionWith(GetAffectedMaterialAssetIds(pair.Key));
+            }
+        }
+
+        return affected;
+    }
+
     public void RefreshMaterialDependency(Guid materialAssetId)
     {
         EnsureInitialized();
@@ -52,11 +70,12 @@ internal sealed class MaterialDependencyIndex
             || assetInfo.Id == Guid.Empty
             || !string.Equals(assetInfo.AssetType, "material", StringComparison.OrdinalIgnoreCase))
         {
+            _definitionByMaterialId.Remove(materialAssetId);
             RemoveMaterialDependency(materialAssetId);
             return;
         }
 
-        UpdateMaterialDependency(assetInfo.Id, TryReadParentMaterialAssetId(assetInfo.FileName));
+        ReadMaterial(assetInfo.Id, assetInfo.FileName);
     }
 
     private void EnsureInitialized()
@@ -78,6 +97,7 @@ internal sealed class MaterialDependencyIndex
     {
         _parentByMaterialId.Clear();
         _childrenByParentMaterialId.Clear();
+        _definitionByMaterialId.Clear();
 
         foreach (var assetInfo in AssetCatalog.AssetInfos)
         {
@@ -87,7 +107,7 @@ internal sealed class MaterialDependencyIndex
                 continue;
             }
 
-            UpdateMaterialDependency(assetInfo.Id, TryReadParentMaterialAssetId(assetInfo.FileName));
+            ReadMaterial(assetInfo.Id, assetInfo.FileName);
         }
 
         _indexedProjectPath = currentProjectPath;
@@ -148,30 +168,47 @@ internal sealed class MaterialDependencyIndex
         }
     }
 
-    private static Guid TryReadParentMaterialAssetId(string relativeFileName)
+    private void ReadMaterial(Guid materialAssetId, string relativeFileName)
+    {
+        var (parentMaterialAssetId, definitionAssetId) = TryReadReferences(relativeFileName);
+        UpdateMaterialDependency(materialAssetId, parentMaterialAssetId);
+
+        // A built-in type has no .matdef file: its id is not a GUID.
+        if (definitionAssetId == Guid.Empty)
+        {
+            _definitionByMaterialId.Remove(materialAssetId);
+        }
+        else
+        {
+            _definitionByMaterialId[materialAssetId] = definitionAssetId;
+        }
+    }
+
+    private static (Guid Parent, Guid Definition) TryReadReferences(string relativeFileName)
     {
         if (string.IsNullOrWhiteSpace(relativeFileName)
             || string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
         {
-            return Guid.Empty;
+            return default;
         }
 
         string normalizedRelativePath = relativeFileName.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
         string fullPath = Path.Combine(EngineEnvironment.ProjectPath, normalizedRelativePath);
         if (!File.Exists(fullPath))
         {
-            return Guid.Empty;
+            return default;
         }
 
         try
         {
             var document = JsonHelper.ParseObject(File.ReadAllText(fullPath));
-            return document["parent_material_asset_id"]?.GetGuid() ?? Guid.Empty;
+            Guid.TryParse(document["definition_id"]?.ToString(), out Guid definition);
+            return (document["parent_material_asset_id"]?.GetGuid() ?? Guid.Empty, definition);
         }
         catch (Exception exception)
         {
-            Logs.WriteWarning($"Material '{fullPath}': its parent cannot be read: {exception.Message}");
-            return Guid.Empty;
+            Logs.WriteWarning($"Material '{fullPath}': its parent and its type cannot be read: {exception.Message}");
+            return default;
         }
     }
 }
