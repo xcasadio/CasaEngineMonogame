@@ -183,6 +183,7 @@ Tailles : S petite, M moyenne, L grande.
   - Documentation : `material-graph-editor.md`.
   - Commit : `feat(editor): edit the values of a material graph node`
   - Fait le 2027-01-02. Sans sélection, l'Inspector montre la surface. La clé d'un réglage est montrée mais ne change jamais. Vu dans l'éditeur : un nom saisi sans Entrée est enregistré par Ctrl+S. La liste « Surface » est tronquée à la largeur par défaut de la colonne. Des bornes qui excluent la valeur par défaut ne sont signalées qu'à l'enregistrement, jusqu'aux erreurs de 3.4.
+- [ ] 🚧 3.3b Corrections de la relecture de 3.1 et 3.2 (neuf défauts, tests rouges avant).
 - [ ] ⏳ 3.4 (M) Aperçu, Apply, forme de l'aperçu, erreurs sur les nœuds, code généré en lecture seule, compteur et limites, avertissement d'ombre (D9, D10, D13). Apply automatique seulement si 0.2 l'autorise.
   - Dépend de : 3.3.
   - Fichiers : `MaterialGraphPanel.cs`, `MaterialPreviewViewport.cs`, `MaterialAssetInspectorPanel.cs` (forme).

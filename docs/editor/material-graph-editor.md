@@ -75,7 +75,8 @@ Ctrl+S or `File > Save` writes the graph at once, then compiles its effect in th
 
 - A graph that does not compile is saved, and a message gives the errors.
 - Generated files changed by hand are kept, and the editor asks before it replaces them.
-- When the generated files belong to another graph, the message offers `Generate its own files`.
+- When the generated files belong to another graph, a message says so. A copy made outside the editor, whose generated files carry the name of another graph, is also offered `Generate its own files`; the original is not. If the files of the copy's name are refused too, the copy keeps the ids it had.
+- A graph file changed by another program while the graph is open is not overwritten without a question: Ctrl+S, `File > Save` and the save asked on close or quit ask first, and `No` keeps the file. A change made while the effect compiles is kept as well, and nothing is generated until the next save. The remote command `project.save` does not ask and does not overwrite.
 - Closing a modified graph asks to save it, as for the other documents ([editor-message-boxes.md](editor-message-boxes.md)).
 
 ## Undo and redo

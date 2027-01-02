@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,6 +9,7 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.Editor.History;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.MaterialGraphs;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Brushes.FillBrushes;
@@ -32,6 +34,10 @@ internal sealed class MaterialGraphPanel : IDisposable
     private MGGraphView _view;
     private MGDockPanel _content;
     private GraphDocument _document = new();
+    // The content last read or written: anything else on disk is another program's change.
+    private string _fileVersion;
+    // The ids a graph had before it asked for files of its own.
+    private (Guid Shader, Guid Definition)? _previousIds;
     private Guid _shaderAssetId;
     private Guid _definitionAssetId;
     private string _readOnlyReason;
@@ -121,6 +127,8 @@ internal sealed class MaterialGraphPanel : IDisposable
         MaterialGraph graph;
         try
         {
+            FullPath = fullPath;
+            _fileVersion = ReadExternalVersion();
             graph = MaterialGraphJsonSerializer.Load(File.ReadAllText(fullPath), relative);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -129,7 +137,6 @@ internal sealed class MaterialGraphPanel : IDisposable
             return false;
         }
 
-        FullPath = fullPath;
         RelativePath = relative;
         _shaderAssetId = graph.ShaderAssetId;
         _definitionAssetId = graph.DefinitionAssetId;
@@ -160,6 +167,23 @@ internal sealed class MaterialGraphPanel : IDisposable
     public bool NamesGeneratedFiles => _shaderAssetId != Guid.Empty || _definitionAssetId != Guid.Empty;
 
     /// <summary>
+    /// True when the generated files the graph names do not carry its name, as those a copy names: the ones of an original
+    /// are never given away.
+    /// </summary>
+    public bool CanGenerateOwnFiles => NamesGeneratedFiles && !CarriesOwnName(_shaderAssetId) && !CarriesOwnName(_definitionAssetId);
+
+    /// <summary>What the file holds now, or null when it is gone.</summary>
+    public string ReadExternalVersion()
+        => File.Exists(FullPath) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(FullPath))) : null;
+
+    /// <summary>True when another program changed the file since it was read or written here.</summary>
+    public bool HasExternalConflict()
+        => _readOnlyReason == null && ReadExternalVersion() is { } version && version != _fileVersion;
+
+    /// <summary>The author agreed to lose this version of the file.</summary>
+    public void AcceptExternalVersion(string version) => _fileVersion = version;
+
+    /// <summary>
     /// Writes the graph, then starts the generation of its effect and material type. A graph that is only shown is not written.
     /// </summary>
     public bool TrySave(out string errorMessage)
@@ -181,7 +205,13 @@ internal sealed class MaterialGraphPanel : IDisposable
         var graph = ToGraph();
         try
         {
-            SafeFileWrite.Write(FullPath, Encoding.UTF8.GetBytes(MaterialGraphJsonSerializer.Save(graph)));
+            if (HasExternalConflict())
+            {
+                errorMessage = $"'{RelativePath}' changed on disk since it was loaded. Save it in the editor and answer Yes to overwrite it.";
+                return false;
+            }
+
+            WriteGraphFile(graph);
             CancelGeneration();
             _cancellation = new CancellationTokenSource();
             string workFolder = Path.Combine(EngineEnvironment.ProjectPath, ".cache", "material-graphs");
@@ -199,9 +229,17 @@ internal sealed class MaterialGraphPanel : IDisposable
     /// <summary>Saves the graph as one that never generated anything: it then gets files of its own.</summary>
     public bool TrySaveWithOwnFiles(out string errorMessage)
     {
+        var previous = (_shaderAssetId, _definitionAssetId);
         _shaderAssetId = Guid.Empty;
         _definitionAssetId = Guid.Empty;
-        return TrySave(out errorMessage);
+        if (!TrySave(out errorMessage))
+        {
+            (_shaderAssetId, _definitionAssetId) = previous;
+            return false;
+        }
+
+        _previousIds = previous;
+        return true;
     }
 
     /// <summary>Writes the generated files over the ones changed by hand, which the author agreed to lose.</summary>
@@ -249,11 +287,46 @@ internal sealed class MaterialGraphPanel : IDisposable
     private void Write(MaterialGraphBuild build, bool replaceEditedFiles)
     {
         _lastBuild = build;
-        var result = MaterialGraphFiles.Save(build, replaceEditedFiles);
+        // The second half writes the graph too: it must not undo a change made while the effect compiled.
+        if (HasExternalConflict())
+        {
+            Logs.WriteWarning($"Material graph '{RelativePath}' changed on disk while its effect compiled: nothing was generated.");
+            return;
+        }
+
+        MaterialGraphSaveResult result;
+        try
+        {
+            result = MaterialGraphFiles.Save(build, replaceEditedFiles);
+        }
+        finally
+        {
+            _fileVersion = ReadExternalVersion();
+        }
+
         _shaderAssetId = build.Graph.ShaderAssetId;
         _definitionAssetId = build.Graph.DefinitionAssetId;
+        if (_previousIds is { } previous && result.Refusal != null)
+        {
+            var graph = build.Snapshot;
+            graph.ShaderAssetId = _shaderAssetId = previous.Shader;
+            graph.DefinitionAssetId = _definitionAssetId = previous.Definition;
+            WriteGraphFile(graph);
+        }
+
+        _previousIds = null;
         Generated?.Invoke(this, new MaterialGraphGeneration(build, result));
     }
+
+    private void WriteGraphFile(MaterialGraph graph)
+    {
+        SafeFileWrite.Write(FullPath, Encoding.UTF8.GetBytes(MaterialGraphJsonSerializer.Save(graph)));
+        _fileVersion = ReadExternalVersion();
+    }
+
+    private bool CarriesOwnName(Guid id)
+        => AssetCatalog.Get(id)?.FileName is { } file
+           && string.Equals(Path.GetFileNameWithoutExtension(file), Path.GetFileNameWithoutExtension(FullPath), StringComparison.OrdinalIgnoreCase);
 
     private void CancelGeneration()
     {

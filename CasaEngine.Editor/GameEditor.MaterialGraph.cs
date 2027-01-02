@@ -138,6 +138,31 @@ public partial class GameEditor
         return _editorDirtyState.IsDirty(MaterialGraphContext(panelId)) ? $"{title} *" : title;
     }
 
+    private bool IsMaterialGraphInConflict(string panelId, MaterialGraphPanel panel)
+    {
+        panel.CommitPendingEdit();
+        return _editorDirtyState.IsDirty(MaterialGraphContext(panelId)) && panel.HasExternalConflict();
+    }
+
+    private void AskToOverwriteMaterialGraph(MaterialGraphPanel panel, Action<bool> answered)
+    {
+        // Taken when the question is asked, as for a screen.
+        string version = panel.ReadExternalVersion();
+        _messageBoxes.Show("Graph changed on disk",
+            $"{Path.GetFileName(panel.FullPath)} changed on disk since it was loaded. Save the graph anyway?",
+            new[] { "Yes", "No" }, defaultButtonIndex: 1, cancelButtonIndex: 1,
+            answeredButton =>
+            {
+                bool overwrite = answeredButton == 0;
+                if (overwrite)
+                {
+                    panel.AcceptExternalVersion(version);
+                }
+
+                answered(overwrite);
+            });
+    }
+
     private bool TrySaveMaterialGraphDocument(string panelId, MaterialGraphPanel panel)
     {
         panel.CommitPendingEdit();
@@ -227,7 +252,7 @@ public partial class GameEditor
         else if (result.Refusal != null)
         {
             Logs.WriteWarning(result.Refusal);
-            if (!panel.NamesGeneratedFiles)
+            if (!panel.CanGenerateOwnFiles)
             {
                 _messageBoxes.ShowMessage("Material Graph", result.Refusal);
                 return;

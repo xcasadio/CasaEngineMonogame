@@ -3631,11 +3631,13 @@ public partial class GameEditor : Game, IObservableUpdate
 
     /// <summary>The documents whose save asks before overwriting what another program wrote.</summary>
     private IEnumerable<string> OverwritableDocumentIds()
-        => _screenPreviewPanels.Keys.Concat(_entityAssetEditorPanels.Keys);
+        => _screenPreviewPanels.Keys.Concat(_entityAssetEditorPanels.Keys).Concat(_materialGraphPanels.Keys);
 
-    /// <summary>Whether this screen or entity asset is modified and another program changed its files.</summary>
+    /// <summary>Whether this screen, entity asset or material graph is modified and another program changed its files.</summary>
     private bool IsDocumentInConflict(string panelId)
-        => _entityAssetEditorPanels.TryGetValue(panelId, out var entityPanel)
+        => TryGetMaterialGraphPanel(panelId, out var graphPanel)
+            ? IsMaterialGraphInConflict(panelId, graphPanel)
+            : _entityAssetEditorPanels.TryGetValue(panelId, out var entityPanel)
             ? IsEntityDocumentModified(panelId, entityPanel) && entityPanel.HasExternalConflict()
             : TryGetUIScreenPreviewPanel(panelId, out var previewPanel)
               && IsScreenDocumentModified(panelId)
@@ -3648,6 +3650,12 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void AskToOverwrite(string panelId, Action<bool> answered)
     {
+        if (TryGetMaterialGraphPanel(panelId, out var graphPanel))
+        {
+            AskToOverwriteMaterialGraph(graphPanel, answered);
+            return;
+        }
+
         if (_entityAssetEditorPanels.TryGetValue(panelId, out var entityPanel))
         {
             AskToOverwriteEntityAsset(entityPanel, answered);
