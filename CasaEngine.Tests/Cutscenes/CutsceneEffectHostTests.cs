@@ -198,21 +198,21 @@ public sealed class CutsceneEffectHostTests
     {
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         var manager = new GameManager(null);
-        SetBackingField(game, nameof(CasaEngineGame.GameManager), manager);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.GameManager), manager);
         game.ExecutionPolicy = GameplayExecutionPolicies.Runtime;
 
         var world = new World();
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         return (world, manager);
     }
 
     private static World NewWorldWithAssets(AssetContentManager assets)
     {
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
-        SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
+        TestReflection.SetBackingField(game, nameof(CasaEngineGame.AssetContentManager), assets);
 
         var world = new World();
-        SetBackingField(world, nameof(World.Game), game);
+        TestReflection.SetBackingField(world, nameof(World.Game), game);
         return world;
     }
 
@@ -231,13 +231,6 @@ public sealed class CutsceneEffectHostTests
         loader = new SoundLoader();
         manager.RegisterAssetLoader(typeof(SoundAsset), loader);
         return manager;
-    }
-
-    private static void SetBackingField(object instance, string propertyName, object value)
-    {
-        FieldInfo field = instance.GetType().GetField($"<{propertyName}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        field!.SetValue(instance, value);
     }
 
     private sealed class SoundLoader : IAssetLoader

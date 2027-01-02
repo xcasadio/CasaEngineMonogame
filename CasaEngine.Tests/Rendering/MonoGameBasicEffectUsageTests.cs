@@ -15,7 +15,7 @@ public class MonoGameBasicEffectUsageTests
     [Fact]
     public void RuntimeAndToolingSources_DoNotReferenceMonoGameBasicEffect()
     {
-        string repositoryRoot = FindRepositoryRoot();
+        string repositoryRoot = TestRepository.FindRoot();
         var offenders = new List<string>();
 
         foreach (string sourceRoot in SourceRootsToScan)
@@ -56,20 +56,4 @@ public class MonoGameBasicEffectUsageTests
     private static bool IsGeneratedDirectory(string filePath)
         => filePath.Contains("\\bin\\", StringComparison.OrdinalIgnoreCase)
            || filePath.Contains("\\obj\\", StringComparison.OrdinalIgnoreCase);
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
-            {
-                return directory.FullName;
-            }
-
-            directory = directory.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Unable to locate the repository root from the test output directory.");
-    }
 }

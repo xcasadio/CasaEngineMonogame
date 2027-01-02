@@ -88,10 +88,10 @@ Tâches MGUI : règles du sous-module, commit dans MGUI, puis commit ici qui met
 
 - [x] ✅ 5.1 Une aide pour la racine du dépôt, avec les deux messages et repères actuels réunis.
   Validation : tests touchés, même nombre de tests découverts. Commit : `test: find the repository root in one place`.
-  Fait : `TestRepository.FindRoot()` (dossier contenant l'un des deux `.sln`) remplace les parcours de dossiers ; même nombre de tests découverts avant et après (25441), 1790 tests des classes touchées verts. Les 10 fichiers de particules et d'effets qui ont leur propre copie ne sont pas touchés (feat/particle-module-stack) ; `LegacyCameraEntityDataTests.FindRepositoryRoot` reste pour eux, en une ligne : à retirer avec ces copies.
+  Fait : `TestRepository.FindRoot()` (dossier contenant l'un des deux `.sln`) remplace les parcours de dossiers ; même nombre de tests découverts avant et après (25441), 1790 tests des classes touchées verts. Les fichiers de particules et d'effets visuels qui ont leur propre copie ne sont pas touchés (feat/particle-module-stack) ; `LegacyCameraEntityDataTests.FindRepositoryRoot` reste pour eux, en une ligne : à retirer avec ces copies.
 - [x] ✅ 5.2 Une aide pour les champs et propriétés lus par réflexion, une pour le texte des shaders.
   Validation : idem. Commit : `test: share the reflection and shader text helpers`.
-  Fait : `TestReflection` remplace les méthodes privées génériques de lecture et d'écriture de champs et de propriétés, `TestShaderText` les lecteurs de sources des shaders (texte rendu avec des fins de ligne `\n`). Restent : les aides `internal` partagées entre fichiers, celles qui remontent les classes de base ou rendent un `FieldInfo`, les lectures écrites dans un test, et les fichiers dont le nom contient `Particle` ou `Effect`. Même nombre de tests découverts (25441), 2081 tests des classes touchées verts.
+  Fait : `TestReflection` remplace les méthodes privées génériques de lecture et d'écriture de champs et de propriétés, `TestShaderText` les lecteurs de sources des shaders (texte rendu avec des fins de ligne `\n`). Restent : les aides `internal` partagées entre fichiers, celles qui remontent les classes de base ou rendent un `FieldInfo`, les lectures écrites dans un test, et les fichiers de particules et d'effets visuels. Même nombre de tests découverts (25441), 2081 tests des classes touchées verts.
 
 ## 6. Après l'édition des déplacements de cutscene
 

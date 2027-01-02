@@ -236,7 +236,7 @@ internal static class SourceEffectSampleCopy
 
     public static string Create()
     {
-        string source = Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SourceEffectSample");
+        string source = Path.Combine(TestRepository.FindRoot(), "Projects", "SourceEffectSample");
         string destination = CreateEmptyDirectory();
         foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
         {

@@ -28,26 +28,26 @@ public class ScreenTransitionMaskSubmissionTests
         var cameraPosition = new Vector3(100f, 50f, 7f);
         component.SubmitOverlay(renderer, cameraPosition, 320, 240);
 
-        var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
-        Assert.Same(mask, GetField(entry, "TransitionMask"));
-        Assert.Equal(0.25f, (float)GetField(entry, "MaskCoverage"), 5);
-        Assert.Equal(0.3f, (float)GetField(entry, "MaskSoftness"));
-        Assert.True((bool)GetField(entry, "MaskInvert"));
-        Assert.Same(mask.Texture, GetField(entry, "Texture"));
-        Assert.Equal(mask.Source, (Rectangle)GetField(entry, "SourceInTexture"));
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Cast<object>());
+        Assert.Same(mask, TestReflection.GetField(entry, "TransitionMask"));
+        Assert.Equal(0.25f, (float)TestReflection.GetField(entry, "MaskCoverage"), 5);
+        Assert.Equal(0.3f, (float)TestReflection.GetField(entry, "MaskSoftness"));
+        Assert.True((bool)TestReflection.GetField(entry, "MaskInvert"));
+        Assert.Same(mask.Texture, TestReflection.GetField(entry, "Texture"));
+        Assert.Equal(mask.Source, (Rectangle)TestReflection.GetField(entry, "SourceInTexture"));
 
         // The quad is centred on the camera and stretched over the whole view, like the plain veil.
-        var worldMatrix = (Matrix)GetField(entry, "WorldMatrix");
+        var worldMatrix = (Matrix)TestReflection.GetField(entry, "WorldMatrix");
         Assert.Equal(cameraPosition.X, worldMatrix.Translation.X, 3);
         Assert.Equal(cameraPosition.Y, worldMatrix.Translation.Y, 3);
         Assert.Equal(cameraPosition.Z, worldMatrix.Translation.Z, 3);
         Assert.Equal(320f, worldMatrix.M11, 2);
         Assert.Equal(240f, worldMatrix.M22, 2);
 
-        Assert.Equal((int)RenderPass2D.ScreenEffects, ((RenderSortKey2D)GetField(entry, "SortKey")).RenderPass);
-        Assert.Equal(SpriteBlendMode.AlphaBlend, (SpriteBlendMode)GetField(entry, "BlendMode"));
-        Assert.True((bool)GetField(entry, "IgnoresDepth"));
-        Assert.Equal(new Color(10, 20, 30, 50), (Color)GetField(entry, "Color"));
+        Assert.Equal((int)RenderPass2D.ScreenEffects, ((RenderSortKey2D)TestReflection.GetField(entry, "SortKey")).RenderPass);
+        Assert.Equal(SpriteBlendMode.AlphaBlend, (SpriteBlendMode)TestReflection.GetField(entry, "BlendMode"));
+        Assert.True((bool)TestReflection.GetField(entry, "IgnoresDepth"));
+        Assert.Equal(new Color(10, 20, 30, 50), (Color)TestReflection.GetField(entry, "Color"));
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class ScreenTransitionMaskSubmissionTests
 
         component.SubmitOverlay(renderer, Vector3.Zero, 320, 240, CreateTexture());
 
-        Assert.Empty(GetSpriteDatas(renderer));
+        Assert.Empty(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas"));
     }
 
     [Fact]
@@ -74,8 +74,8 @@ public class ScreenTransitionMaskSubmissionTests
 
         component.SubmitOverlay(renderer, Vector3.Zero, 320, 240);
 
-        var entry = Assert.Single(GetSpriteDatas(renderer).Cast<object>());
-        Assert.Same(mask.Texture, GetField(entry, "Texture"));
+        var entry = Assert.Single(TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas").Cast<object>());
+        Assert.Same(mask.Texture, TestReflection.GetField(entry, "Texture"));
     }
 
     [Fact]
@@ -90,9 +90,9 @@ public class ScreenTransitionMaskSubmissionTests
 
         component.SubmitOverlay(renderer, Vector3.Zero, 320, 240, CreateTexture());
 
-        var entries = GetSpriteDatas(renderer);
+        var entries = TestReflection.GetField<System.Collections.IList>(typeof(SpriteRendererComponent), renderer, "_spriteDatas");
         Assert.Equal(2, entries.Count);
-        Assert.Null(GetField(entries[1]!, "TransitionMask"));
+        Assert.Null(TestReflection.GetField(entries[1]!, "TransitionMask"));
     }
 
     [Fact]
@@ -131,19 +131,5 @@ public class ScreenTransitionMaskSubmissionTests
         Assert.NotNull(componentsField);
         componentsField!.SetValue(game, new GameComponentCollection());
         return game;
-    }
-
-    private static System.Collections.IList GetSpriteDatas(SpriteRendererComponent component)
-    {
-        var field = typeof(SpriteRendererComponent).GetField("_spriteDatas", BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return (System.Collections.IList)field!.GetValue(component)!;
-    }
-
-    private static object GetField(object instance, string fieldName)
-    {
-        var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Assert.NotNull(field);
-        return field!.GetValue(instance)!;
     }
 }
