@@ -64,6 +64,7 @@ public partial class GameEditor
             }
 
             panel.Generated += OnMaterialGraphGenerated;
+            panel.NotGenerated += OnMaterialGraphNotGenerated;
             _materialGraphPanels.Add(panelId, panel);
             created = true;
         }
@@ -424,6 +425,18 @@ public partial class GameEditor
                 }
             });
         }
+    }
+
+    // The save itself was accepted, so without this only the log would tell that the effect was not written.
+    private void OnMaterialGraphNotGenerated(MaterialGraphPanel panel, string reason)
+    {
+        if (_isQuietMaterialGraphSave || _automationOptions.HasAutomation)
+        {
+            return;
+        }
+
+        _materialGraphQuestions++;
+        _messageBoxes.ShowMessage("Material Graph", $"The graph was saved, but its effect was not generated:\n\n{reason}");
     }
 
     private void CreateMaterialGraphInFolder(ContentItem folderItem)

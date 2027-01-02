@@ -139,6 +139,21 @@ public class InlineRenameOverlayTests
         Assert.NotSame(textBox, harness.Desktop.FocusedKeyboardHandler);
     }
 
+    [Fact]
+    public void ANamePastedWithItsLineBreak_IsTheNameCommitted()
+    {
+        string? committed = null;
+        (_, MGTextBox textBox, _) = ShowRenameOverFocusedElement((_, name) =>
+        {
+            committed = name;
+            return true;
+        });
+
+        textBox.Text = "pasted.png\r\n";
+
+        Assert.Equal("pasted.png", committed);
+    }
+
     /// <summary>Opens the rename popup while another element holds keyboard focus, as the asset list does when F2 is pressed,
     /// then advances the frames that lay the popup out.</summary>
     private static (ContentBrowserViewTestHarness Harness, MGTextBox TextBox, int FrameMs) ShowRenameOverFocusedElement(

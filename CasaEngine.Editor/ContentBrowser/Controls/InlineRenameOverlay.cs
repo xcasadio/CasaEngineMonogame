@@ -176,10 +176,18 @@ public sealed class InlineRenameOverlay
     // and the name is the one typed before it.
     private void OnTextBoxTextChanged(object sender, MGUI.Shared.Helpers.EventArgs<string> e)
     {
-        if (_textBox != null && ReferenceEquals(_textBox, sender) && e.NewValue.Contains('\n'))
+        if (_textBox == null || !ReferenceEquals(_textBox, sender) || !e.NewValue.Contains('\n'))
         {
-            TryCommit(e.PreviousValue);
+            return;
         }
+
+        string pasted = e.NewValue.ReplaceLineEndings(string.Empty);
+        int lineBreaks = e.NewValue.Length - pasted.Length;
+        // The selection is still the one the new text replaced. Nothing but the line break added: this is Enter. Otherwise
+        // the break came with a pasted name, which is the one to keep.
+        int replaced = _textBox.CurrentSelection?.ActualLength(e.PreviousValue) ?? 0;
+        bool enter = e.NewValue.Length - e.PreviousValue.Length + replaced == lineBreaks;
+        TryCommit(enter ? e.PreviousValue : pasted);
     }
 
     private bool TryCommit(string typedName)

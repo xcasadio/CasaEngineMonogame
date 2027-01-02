@@ -54,6 +54,27 @@ public sealed partial class MaterialGraphPanelTests
     }
 
     [Fact]
+    public void ACompilationThatEndsAfterTheRename_SaysSoInABox()
+    {
+        var pending = new TaskCompletionSource<MaterialGraphBuild>();
+        MaterialGraphBuild build = null;
+        var (panel, oldPath, newPath) = OpenThenRename((graph, file, folder, _) =>
+        {
+            build = MaterialGraphBuild.Create(graph, file, folder, source => [1, 2, 3]);
+            return pending.Task;
+        }, rename: false);
+        var (editor, harness) = Editor();
+        panel.NotGenerated += (sender, reason) => Invoke(editor, "OnMaterialGraphNotGenerated", sender, reason);
+        Assert.True(panel.TrySave(out string error), error);
+
+        Rename(oldPath, newPath);
+        pending.SetResult(build);
+        panel.Update();
+
+        Assert.Contains("its effect was not generated", Shown(harness));
+    }
+
+    [Fact]
     public void ARenamedGraphOpenedAgain_IsTheDocumentAlreadyOpen()
     {
         var (panel, oldPath, newPath) = OpenThenRename(null);

@@ -106,6 +106,18 @@ public sealed partial class MaterialGraphPanelTests
     }
 
     [Fact]
+    public void ACopyWhoseOriginalWasRenamed_IsStillOfferedItsOwnFiles()
+    {
+        var original = Generated("Shield.materialgraph");
+        Directory.CreateDirectory(Path.Combine(_folder, "Other"));
+        string copyPath = Path.Combine(_folder, "Other", "Shield.materialgraph");
+        File.Copy(original.FullPath, copyPath);
+        File.Move(original.FullPath, Path.Combine(_folder, "Renamed.materialgraph"));
+
+        Assert.True(Load(copyPath).CanGenerateOwnFiles);
+    }
+
+    [Fact]
     public void AnOriginalWhoseGeneratedFilesWereMoved_IsNotOfferedOthers()
     {
         var original = Generated("Shield.materialgraph");
