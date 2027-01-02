@@ -116,25 +116,24 @@ Relecture : `revue-particle-module-stack-phase2-2027-01-02.md`.
   - Validation : chaque ancien membre public a une ligne et chaque nouveau nom existe dans le code ; `python -I Tools/check_docs.py --strict`, `openspec validate add-particle-module-stack --strict`.
   - Commit : `docs(particles): describe the module stack`
   - Résultat (2027-01-02) : les documents avaient suivi les phases 1 et 2 ; restaient les notes de conception (réduites à ce qui n’existe pas), le guide du moteur (pile et démo), la table des membres (`ClearMeshRotation` ajouté) et les captures : document `Sparks` et préréglage du tutoriel refaits, capture de la pile ajoutée. `check_docs --strict` et `openspec validate --strict` sans écart.
-- [ ] 🧪 3.3 Jouer l'essai : ouvrir un ancien effet de version 2 et un de version 3, les enregistrer et comparer leur image ; ajouter, couper, déplacer, annuler, enregistrer, relire, voir en jeu. Comparer les images d'anciens effets avant et après. Relecture indépendante et suite complète par groupes sous le chien de garde.
+- [x] ✅ 3.3 Jouer l'essai : ouvrir un ancien effet de version 2 et un de version 3, les enregistrer et comparer leur image ; ajouter, couper, déplacer, annuler, enregistrer, relire, voir en jeu. Comparer les images d'anciens effets avant et après. Relecture indépendante et suite complète par groupes sous le chien de garde.
   - Dépend de : 3.2.
   - Validation : captures et compte rendu pour l'auteur.
   - Commit : `docs(openspec): record the trial of the particle module stack`
-  - Résultat (2027-01-02) : essai joué, compte rendu et images dans `E:/temp-ai/CasaEngineMonogame/particle-stack-essai-2027-01-02/`. Six anciens effets (versions 1 à 3) : 0 pixel différent entre `main` et la branche ; un fichier de version 2 et un de version 3 enregistrés en version 11 donnent la même image ; ajout, déplacement, coupure, annulation, enregistrement et réouverture conformes. Les deux solutions compilent sans erreur. **Restent** : la relecture indépendante et la suite complète par groupes (demandées au coordinateur ; les règles du lot excluent la suite complète dans les tâches).
-  **Suite complète.** Lot jour 7 (`integration/day-lot-7`, `d161c091a`, MGUI `13ba663b`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6002 tests réussis (24 groupes), moteur 25928 réussis et 1 mesure non lancée (43 groupes), aucun échec ; les deux solutions 0 erreur, `openspec validate --all` 130/130, `check_docs.py --strict` 0. La tâche reste en 🧪 pour ce qui demande une personne.
+  - Résultat (2027-01-02) : essai joué, compte rendu et images dans `E:/temp-ai/CasaEngineMonogame/particle-stack-essai-2027-01-02/`. Dans les démos, `main` et la branche : un effet de version 2, le même modifié et un effet de version 3 (`1-anciens-avant-apres.png`) ; les deux effets non modifiés donnent la même image, la modification seule change l'image. La preuve sur l'ensemble des anciens fichiers vient de `ParticleStackReferenceTests` : les empreintes de lecture des fichiers de `Projects/`, prises avant le changement de modèle (`63d5312b2`), sont inchangées ; celles des documents écrits pour chaque version le sont aussi, sauf `sub_emitters` et `trail`, reprises après la fusion de `main` (`ead9c3d4e`). Un fichier de version 2 et un de version 3 enregistrés en version 11 donnent la même image ; ajout, déplacement, coupure, annulation, enregistrement et réouverture conformes. Relecture indépendante faite (`E:/temp-ai/CasaEngineMonogame/revue-particle-module-stack-phase3-2027-01-02.md`). L'auteur a accepté les captures et les écarts à la maquette.
+  **Suite complète.** Lot jour 7 (`integration/day-lot-7`, `d161c091a`, MGUI `13ba663b`), 2027-01-02 : suite complète par groupes sous le chien de garde, MGUI 6002 tests réussis (24 groupes), moteur 25928 réussis et 1 mesure non lancée (43 groupes), aucun échec ; les deux solutions 0 erreur, `openspec validate --all` 130/130, `check_docs.py --strict` 0.
+  - Suites de la relecture (2027-01-02) : retirer un émetteur retire les règles de sous-émetteur qui le visent, et une modification pendant un Play est refusée au lieu de rester en mémoire hors de l'historique (reproduite par un test, puis corrigée). Aucune commande à distance ne retire un émetteur ; les commandes de module passent par la même voie et rendent l'erreur pendant un Play.
 
 ## Points ouverts
 
-- **Q1. Accepter la rupture de l'API C# ?** Conseil : oui. Garder les anciennes propriétés ferait deux modèles.
-- **Q2. Enregistrer toujours en nouvelle version ?** Conseil : oui. Écrire l'ancien format quand il suffit garderait deux écritures.
-- **Q3. Modules de plugin ?** Conseil : pas maintenant (D7).
-- **Q4. Ajouter tout de suite des modules nouveaux, comme la turbulence ou la vitesse limite ?** Conseil : juste après, un commit par module. La pile se vérifie mieux sans eux.
-- **Q5. Seuil de 5 % pour arrêter.** Conseil : le garder.
-- **Q6. Ordre des tirages des forces.** Tranché par l'auteur le 2027-01-01 : option A, les cinq types de force forment une seule famille de tirage, dans l'ordre de la pile (D2).
-- **Q7. Préfixe des réglages d'émetteur.** Depuis la tâche 2.2, `particle.set_property` exige `emitterN.` devant un réglage d'émetteur (`emitter0.max_particles`), ce que le plan ne disait pas. L'auteur est prévenu ; gardé en l'état, l'erreur donne l'adresse complète.
-- **Q8. Retirer l'émetteur visé par une règle de sous-émetteur.** La règle reste, **Problems** la signale et l'enregistrement est refusé tant qu'on n'a pas annulé, changé la cible ou retiré la règle : comportement voulu et documenté avant ce changement, gardé. Les autres modifications restent possibles. Faut-il plutôt retirer la règle avec l'émetteur ? Conseil : le décider avec l'auteur.
+Aucun.
+
+- Q1 à Q5 : réglées à l'approbation du plan, conseils suivis (rupture de l'API, écriture en version 11, liste de types fermée, pas de nouveau module ici, seuil de 5 % tenu).
+- Q6 : ordre des tirages des forces, option A (2027-01-01, D2).
+- Q7 : le préfixe `emitterN.` des réglages d'émetteur est gardé (auteur, 2027-01-02).
+- Q8 : retirer un émetteur retire aussi les règles de sous-émetteur qui le visent, dans la même entrée d'annulation, avec un avertissement en ligne d'état (auteur, 2027-01-02).
 
 ## Workflow follow-up
 
-- Une fois accepté par l'auteur, ADR-0656 passe en `Accepted`.
+- ADR-0656 et ADR-0657 : `Accepted`.
 - `add-particle-effect-parameters` commence après la tâche 2.2.
