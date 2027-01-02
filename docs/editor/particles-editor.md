@@ -1,7 +1,7 @@
 # Particles editor
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warnings of an effect that does not open against `a20a6f7f0` + this change; the loop of a particle component against `3ecfed651` + this change (tests); the disabled emitter against `c2f9c54ca` + this change (tests); Always Visible against `31d5ba755` + this change (tests); the module stack and its screenshots against `94a190943` + this change
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`; the presets and the start gradients against `6f76fd28f`; the loading of an invalid effect against `76fc251fb` + this change; the warnings of an effect that does not open against `a20a6f7f0` + this change; the loop of a particle component against `3ecfed651` + this change (tests); the disabled emitter against `c2f9c54ca` + this change (tests); Always Visible against `31d5ba755` + this change (tests); the module stack and its screenshots against `94a190943` + this change; the effect parameters (ADR-0657) against `b261046c0` + this change (tests, demo, editor)
 > **Verification:** code, tests, editor (the module stack), manual check missing
 > **Summary:** The document of a `.particle` asset: a live preview of the effect, played from the bar of the particle timeline, and a "Particle Inspector" to edit its emitters, bursts, curves and gradients, with undo, redo and save. The guide also covers asset creation, putting an effect on an entity, and the `particle.*` remote commands.
 > **Code:** `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.Modules.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.Overview.cs`, `CasaEngine.Editor/Controls/SystemOverviewCanvas.cs`, `CasaEngine.EditorServices/Particles/EmitterModuleStackEditing.cs`, `CasaEngine.Editor/ParticleEmitterPresets.cs`, `CasaEngine.Editor/Controls/ParticlePreviewViewport.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorParticleOverlayCollector.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorParticleWireOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/ParticleSceneThumbnailRenderer.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `CasaEngine.EditorServices/Particles/EditorParticleSystemComponentService.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenParticleAsset`, `CreateParticleAssetInFolder`, `SaveDirtyParticleInspectors`, `TrySaveParticleDocument`), `CasaEngine.Editor/GameEditor.Remote.cs` (`CreateParticleAsset`), `CasaEngine.Editor/Controls/EntitiesPanel.cs` and `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`DropParticleAssetOnEntity`)
@@ -92,6 +92,29 @@ Activate the **World Viewport** tab first: while a particle tab is active, the *
 - the **World Viewport** while an entity is selected (`WorldViewportPanel.DropAssets`). With no entity selected, the drop creates a new entity named after the file, with a particle system component as its root, at the camera pivot (the target of the viewport camera, plus 2.5 units per dropped item along the camera's right axis: `WorldViewportPanel.GetDropSpawnPosition`), not at the point where the mouse was released.
 
 If the entity has no particle system component, one named `Particle System` is added: it becomes the root component when the entity has none, otherwise a child of the root component. Its defaults are play on start and simulate in editor, and it loops as the effect says (**Looping**: **From effect**) (`EditorParticleSystemComponentService.CreateParticleComponent`). The history entry is **Add Particle System Component**. If the entity already has one, it takes the new asset and the entry is **Update Particle System Component**. Both are entries of the world history, undone with the world `Edit > Undo`. The remote command `particle.drop` does the same for an entity id.
+
+## Parameters
+
+The **Parameters (n)** category of the effect (nothing selected, or the effect selected) declares the [parameters](../engine/particles.md#parameters) of the effect.
+
+![The Inspector of an effect with two parameters: Add Parameter, then the name, type, default and limits of "density"](../images/editor/particles-parameters-effect.png)
+
+- **Add Parameter** adds a number named `param<n>`. Each parameter has **Name**, **Type** (`Number`, `Vector`, `Color`), **Default**, for a number **Has Minimum**, **Has Maximum** and their values, **Preview Value**, the settings that read it, and **Remove**.
+- **Preview Value** is what the preview plays with instead of the default. It is not saved and not an entry of the history; it follows the undo of a rename or of a type change.
+- Renaming updates every link of the effect in one undoable step. It does not follow into entities, visual effects, cutscenes or code. Removing a parameter that is read is refused, with the list of settings; so is a change of type that a link could not read.
+- On a module, a setting that can be linked has **Multiply by parameter** and, when the parameter may replace it, **Binding Mode** (`Multiply` or `Replace`). Removing a module that has a link says in the status line which link goes with it; switching a module off keeps the link.
+
+### The values of an entity
+
+The details of an entity with a particle system component have a **Parameters** section: one row per parameter of the effect, with the value the entity plays.
+
+![The Particle System component of an entity, with its Parameters section: density 2.5 and an orange tint, each with its reset button](../images/editor/particles-parameters-entity.png)
+
+- A value that differs from the default is saved with the entity and has a reset button. **Writing the default value removes the value of the entity**: it then follows the default of the effect, later changes of it included.
+- A value the effect does not use (a name it no longer declares, or another type) is listed under "Kept with the entity and not used by the effect", with a **Remove** button for each.
+- These are entries of the world history.
+
+A `particles` element of a visual effect gives its own values: in the [effect inspector](../engine/visual-effects.md#particle-parameters), under the resources of the element, **Particle parameters** offers for each parameter **Default**, **Constant** or **EffectParameter**.
 
 ## Editable properties
 
@@ -198,7 +221,7 @@ Each change made through the Inspector is one entry of the editor history, in th
 - **D8.** The sort mode `Layer` has no effect. `AlwaysVisible` works in a world when the file sets it (ADR-0584). See [the review](../audits/retrodoc-review-particles.md).
 - **D13.** Only the colour of **Start Gradient** at time 0 is used when a particle is born; the other keys have no effect. See [the review](../audits/retrodoc-review-particles.md).
 - **D17.** `ColorGradient.Fire`, `Smoke` and `MagicBlue` (the buttons **Fire**, **Smoke** and **Magic**) start with an alpha key of 0 at time 0, so a particle born with one of them as start gradient keeps alpha 0. The inspector offers them on **Color Lifetime** only, and `particle.set_property` (so `--set-particle-property` too) refuses `fire`, `smoke`, `magic` and `magicblue` for `startgradient`, `startcolorgradient` and `startcolorpreset`. The default effect, **Fire Loop** and **Smoke Puff** put these gradients in **Color Lifetime** with a white start colour (`ParticleEmitterPresets`). A `.particle` made before this correction is not repaired: set **Start Gradient** to **White**, give **Color Lifetime** the preset gradient, and set the **Alpha Curve** to **Reset** (the gradient carries the alpha fade; with `Alpha` blending that alpha does not dim the colour, which is not premultiplied). See [the review](../audits/retrodoc-review-particles.md).
-- **D12.** The Inspector shows `Version: 11`, the format a save writes, for any loaded file, whatever version it declares. A file of an older version is converted without a message and stays unchanged until it is saved; one with no version is read as version 2. See [the review](../audits/retrodoc-review-particles.md).
+- **D12.** The Inspector shows the version a save writes (11, or 12 with a parameter or a link), not the one the file declares. A file of an older version is converted without a message and stays unchanged until it is saved; one with no version is read as version 2. See [the review](../audits/retrodoc-review-particles.md).
 - **D9.** The preview rebuilds its metrics text (a formatted string and a local layout) on almost every frame while an effect plays, which `AGENTS.md` §9.3 forbids in an update path. The cost was not measured. See [the review](../audits/retrodoc-review-particles.md).
 - An emitter with no texture is drawn with the fallback texture of the renderer, a magenta and white pattern (seen, before the merge of `main`, in the capture of the Sparks effect, whose emitter has no texture).
 - `particle.create` catches only `IOException` and `UnauthorizedAccessException` (`GameEditor.Remote.cs`).

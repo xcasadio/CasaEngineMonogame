@@ -855,3 +855,6 @@ in one state, for a capture.
   middle a second orbit module winds the yellow spiral tighter; on the right the radial module is switched off and the blue sparks
   rise from their small circle. The same four emitters are in `Projects/SampleProject/Particles/Spiral_ModuleStack.particle`,
   where the last two are switched off so that the emitters do not cover each other.
+- **State 10, effect parameters (ADR-0657).** Check: one file on two entities. On the left a sparse blue fountain keeps its own
+  density and tint; on the right the orange fountain grows denser and thinner in a 4 s cycle, its density set by the game. The
+  effect is `CasaEngine.Demos/Content/Particles/parameter_fountain.particle`.

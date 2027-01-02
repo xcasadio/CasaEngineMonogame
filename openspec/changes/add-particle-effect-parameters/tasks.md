@@ -73,10 +73,11 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Validation : démo lancée et capturée.
   - Commit : `feat(demos): show particle effect parameters`
   - Résultat (2027-01-02) : état 10 de la démo, `Content/Particles/parameter_fountain.particle` (paramètres `density` et `tint`) joué par deux entités, l'une avec ses valeurs, l'autre dont le jeu fait varier la densité. Démo lancée et capturée.
-- [ ] ⏳ 3.2 Mettre à jour les documents de « Documentation Impact ».
+- [x] ✅ 3.2 Mettre à jour les documents de « Documentation Impact ».
   - Dépend de : 1.4, 2.2, 3.1.
   - Validation : `python -I Tools/check_docs.py --strict`, `openspec validate add-particle-effect-parameters --strict`.
   - Commit : `docs(particles): describe the effect parameters`
+  - Résultat (2027-01-02) : guides moteur (particles, particle-system-features, visual-effects, cutscenes et référence des actions), guides éditeur (particules, cutscenes, contrôle à distance), architecture, tutoriel (partie C), couverture, ADR-0657, deux captures dans `docs/images/editor/`. Les trois phrases fausses relevées par la relecture de la phase 1 sont corrigées, ainsi que le nombre d'actions de cutscene (46). Les deux choix confirmés par l'auteur, le défaut qui suit ensuite le défaut de l'effet et le renommage signalé à la lecture seule pour une cutscene sont écrits. Au passage, défaut corrigé à part (`b261046c0`) : l'Inspector affichait la version 12 pour un effet enregistré en 11. `check_docs.py --strict` : 0 violation ; `openspec validate --strict` : valide. La relecture indépendante des documents n'est pas faite par ce worker.
 - [ ] ⏳ 3.3 Jouer l'essai : déclarer un paramètre, le lier, régler deux entités, le changer depuis un `.vfx` et une cutscene, annuler, enregistrer, relire. Relecture indépendante et suite complète par groupes sous le chien de garde.
   - Dépend de : 3.2.
   - Validation : captures et compte rendu pour l'auteur.
