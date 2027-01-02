@@ -1,7 +1,7 @@
 # Material graph editor
 
 > **Status:** Partial
-> **Verified against:** `454d1150f`
+> **Verified against:** `f0469088b + this change`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.materialgraph` file: opening, creating, wiring and saving a graph, and what a save generates.
 > **Code:** `CasaEngine.Editor/GameEditor.MaterialGraph.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.cs`, `CasaEngine.Editor/Controls/MaterialGraphInspector.cs`, `CasaEngine.Editor/Controls/MaterialGraphDocumentMapper.cs`, `CasaEngine.Editor/Controls/MaterialGraphCommandStack.cs`, `CasaEngine.Editor/Controls/MaterialGraphCompatibility.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.Preview.cs`, `CasaEngine.Editor/Controls/MaterialGraphPreview.cs`
@@ -19,7 +19,7 @@ An open project.
 - Right-click a folder in the grid of the Content Browser (not in the folder tree), then `Create Material Graph`: a `NewMaterialGraph.materialgraph` file holding only the surface node is created, added to the asset catalogue and opened.
 - Double-click a `.materialgraph` file in the Content Browser to open it.
 
-Opening a graph that is already open activates its tab and keeps its changes. A graph deleted and created again under the same name opens in a tab of its own: the old tab keeps its changes, and cannot save them. A file that cannot be read is refused with its reason in the log. A link that names a port which does not exist opens the graph read only.
+Opening a graph that is already open activates its tab and keeps its changes. A graph deleted and created again under the same name opens in a tab of its own: the old tab keeps its changes, cannot save them, and is marked `(deleted)` in its title. Open graphs that share a file name show their folder in their titles. A file that cannot be read is refused with its reason in the log. A link that names a port which does not exist opens the graph read only.
 
 ## Interface
 

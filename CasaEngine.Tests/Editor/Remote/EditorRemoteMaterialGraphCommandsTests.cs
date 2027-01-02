@@ -121,6 +121,25 @@ public sealed class EditorRemoteMaterialGraphCommandsTests : IDisposable
     }
 
     [Fact]
+    public void Save_OfAGraphThatDoesNotCompile_AnswersWhyInErrors()
+    {
+        var builder = new MaterialGraphBuilder();
+        var number = builder.Node("n", MaterialGraphNodeTypes.Number);
+        number.Key = "strength";
+        number.Default = MaterialValue.FromFloat(2f);
+        number.Min = 0f;
+        number.Max = 1f;
+        builder.Link("n.value", "out.opacity");
+        File.WriteAllText(Path.Combine(_folder, "Graph.materialgraph"), MaterialGraphJsonSerializer.Save(builder.Graph));
+
+        var saved = Ok(Call("material_graph.save", new { graph = "Graph.materialgraph" }));
+
+        Assert.True(saved.GetProperty("saved").GetBoolean());
+        Assert.Contains(saved.GetProperty("errors").EnumerateArray(), error => error.GetString()!.Contains("outside the bounds"));
+        Assert.False(File.Exists(Path.Combine(_folder, "Graph.fx")));
+    }
+
+    [Fact]
     public void Create_AddsTheGraphToTheAssetCatalog()
     {
         Ok(Call("material_graph.create", new { name = "Graph", folder = "" }));

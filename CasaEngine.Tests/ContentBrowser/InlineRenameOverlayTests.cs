@@ -140,6 +140,25 @@ public class InlineRenameOverlayTests
     }
 
     [Fact]
+    public void Enter_InOverwriteMode_RemovesNoCharacter()
+    {
+        string? committed = null;
+        (ContentBrowserViewTestHarness harness, MGTextBox textBox, int frameMs) = ShowRenameOverFocusedElement((_, name) =>
+        {
+            committed = name;
+            return true;
+        });
+
+        harness.AdvanceFrame(frameMs += 16, pressedKeys: new[] { Keys.X });
+        harness.AdvanceFrame(frameMs += 16);
+        textBox.TextEntryMode = TextEntryMode.Overwrite;
+        harness.AdvanceFrame(frameMs += 16, pressedKeys: new[] { Keys.Enter });
+        harness.AdvanceFrame(frameMs + 16);
+
+        Assert.Equal("x.png", committed);
+    }
+
+    [Fact]
     public void ANamePastedWithItsLineBreak_IsTheNameCommitted()
     {
         string? committed = null;

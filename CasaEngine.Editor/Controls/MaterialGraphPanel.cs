@@ -108,6 +108,9 @@ internal sealed partial class MaterialGraphPanel : IDisposable
         return true;
     }
 
+    /// <summary>The author has just answered not to overwrite the changed file: the refused save need not say so again.</summary>
+    public bool OverwriteDeclined { get; set; }
+
     public bool IsGenerating => _pending != null;
 
     /// <summary>Why the compilation of the last save wrote nothing, outside the errors of the graph; null when it did.</summary>

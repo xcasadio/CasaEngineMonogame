@@ -11,6 +11,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.MaterialGraphs;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Common;
 using CasaEngine.Framework.Configuration;
 using MGUI.Core.UI;
@@ -67,6 +68,11 @@ public partial class GameEditor
             panel.NotGenerated += OnMaterialGraphNotGenerated;
             _materialGraphPanels.Add(panelId, panel);
             created = true;
+            // Once only, whatever the number of documents opened: a deleted graph marks its tab at once.
+            EditorAssetCatalogService.AssetRemoved -= OnMaterialGraphAssetsChanged;
+            EditorAssetCatalogService.AssetRemoved += OnMaterialGraphAssetsChanged;
+            EditorAssetCatalogService.AssetAdded -= OnMaterialGraphAssetsChanged;
+            EditorAssetCatalogService.AssetAdded += OnMaterialGraphAssetsChanged;
         }
 
         var existingPanel = FindDocumentPanelNode(panelId);
@@ -94,6 +100,7 @@ public partial class GameEditor
             }, targetGroup);
         }
 
+        RefreshMaterialGraphTitles();
         ActivateDockPanel(panelId);
         return true;
     }
@@ -167,6 +174,7 @@ public partial class GameEditor
         panel.Dispose();
         _editorHistory.Remove(MaterialGraphContext(panelId));
         _editorDirtyState.Remove(MaterialGraphContext(panelId));
+        RefreshMaterialGraphTitles();
     }
 
     private string GetMaterialGraphDocumentTitle(string panelId)
@@ -176,9 +184,40 @@ public partial class GameEditor
             return "Material Graph";
         }
 
-        string title = Path.GetFileNameWithoutExtension(panel.FullPath);
+        string title = GetMaterialGraphName(panel);
         return _editorDirtyState.IsDirty(MaterialGraphContext(panelId)) ? $"{title} *" : title;
     }
+
+    // Two tabs can carry the same file name: a deleted graph says so, and graphs of two folders add theirs.
+    private string GetMaterialGraphName(MaterialGraphPanel panel)
+    {
+        bool followed = panel.TryFollowFile(out _);
+        string name = Path.GetFileNameWithoutExtension(panel.FullPath);
+        if (!followed)
+        {
+            return $"{name} (deleted)";
+        }
+
+        bool shared = _materialGraphPanels.Values.Any(other => !ReferenceEquals(other, panel) && other.TryFollowFile(out _)
+            && string.Equals(Path.GetFileNameWithoutExtension(other.FullPath), name, StringComparison.OrdinalIgnoreCase));
+        if (!shared)
+        {
+            return name;
+        }
+
+        string folder = Path.GetDirectoryName(panel.RelativePath);
+        return $"{name} ({(string.IsNullOrEmpty(folder) ? "." : folder)})";
+    }
+
+    private void RefreshMaterialGraphTitles()
+    {
+        foreach (string panelId in _materialGraphPanels.Keys)
+        {
+            UpdateDockPanelTitle(panelId, GetMaterialGraphDocumentTitle(panelId));
+        }
+    }
+
+    private void OnMaterialGraphAssetsChanged(object sender, AssetInfo assetInfo) => RefreshMaterialGraphTitles();
 
     private bool IsMaterialGraphInConflict(string panelId, MaterialGraphPanel panel)
     {
@@ -196,6 +235,7 @@ public partial class GameEditor
             answeredButton =>
             {
                 bool overwrite = answeredButton == 0;
+                panel.OverwriteDeclined = !overwrite;
                 if (overwrite)
                 {
                     panel.AcceptExternalVersion(version);
@@ -214,6 +254,8 @@ public partial class GameEditor
     private bool TrySaveMaterialGraphDocument(string panelId, MaterialGraphPanel panel)
     {
         panel.CommitPendingEdit();
+        bool declined = panel.OverwriteDeclined;
+        panel.OverwriteDeclined = false;
         bool active = ReferenceEquals(_editorContext?.ActiveDocument?.Payload, panel);
         if (!MaterialGraphNeedsSave(_editorDirtyState.IsDirty(MaterialGraphContext(panelId)), active, panel))
         {
@@ -224,7 +266,7 @@ public partial class GameEditor
         {
             WarnSaveFailed(errorMessage);
             // The way out is in the message, which the log alone does not show.
-            if (!_automationOptions.HasAutomation)
+            if (!_automationOptions.HasAutomation && !(declined && panel.HasExternalConflict()))
             {
                 _messageBoxes.ShowMessage("Material Graph", errorMessage);
             }
@@ -284,7 +326,7 @@ public partial class GameEditor
     }
 
     private EditorSavableDocument CreateMaterialGraphSavableDocument(string panelId, MaterialGraphPanel panel)
-        => new(panelId, "Material Graph", Path.GetFileNameWithoutExtension(panel.FullPath),
+        => new(panelId, "Material Graph", GetMaterialGraphName(panel),
             () =>
             {
                 // Closing or quitting asks about the text still being typed too.

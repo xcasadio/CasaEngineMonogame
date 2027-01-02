@@ -183,10 +183,13 @@ public sealed class InlineRenameOverlay
 
         string pasted = e.NewValue.ReplaceLineEndings(string.Empty);
         int lineBreaks = e.NewValue.Length - pasted.Length;
-        // The selection is still the one the new text replaced. Nothing but the line break added: this is Enter. Otherwise
-        // the break came with a pasted name, which is the one to keep.
+        // The selection is still the one the new text replaced. Nothing but the line break added: this is Enter. In Insert
+        // key mode (overwrite), its line break takes the place of the character at the caret. Otherwise the break came
+        // with a pasted name, which is the one to keep.
         int replaced = _textBox.CurrentSelection?.ActualLength(e.PreviousValue) ?? 0;
-        bool enter = e.NewValue.Length - e.PreviousValue.Length + replaced == lineBreaks;
+        int added = e.NewValue.Length - e.PreviousValue.Length + replaced;
+        bool enter = added == lineBreaks
+            || (_textBox.TextEntryMode == TextEntryMode.Overwrite && replaced == 0 && added == 0 && lineBreaks == 1);
         TryCommit(enter ? e.PreviousValue : pasted);
     }
 
