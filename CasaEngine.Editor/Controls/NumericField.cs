@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using CasaEngine.Editor.Inspector;
 using MGUI.Core.UI;
 using Thickness = MonoGame.Extended.Thickness;
 using MGUI.Core.UI.Containers;
@@ -53,6 +54,11 @@ public class NumericField : MGStackPanel
 
     public event EventHandler<float> ValueChanged;
 
+    internal MGTextBox TextBox => _textBox;
+
+    /// <summary>The field holds an integer: a typed text that is not one ("1,5") is refused.</summary>
+    internal bool IsInteger { get; set; }
+
     // -------------------------------------------------------------------------
     // Constructor
     // -------------------------------------------------------------------------
@@ -83,7 +89,7 @@ public class NumericField : MGStackPanel
         _downButton.PreferredWidth = 20;
 
         // Text box
-        _textBox = new MGTextBox(window)
+        _textBox = new NumberTextBox(window, ShowPointAgain)
         {
             MinWidth = 60,
             HasStableTextFootprint = true,
@@ -148,7 +154,7 @@ public class NumericField : MGStackPanel
             return;
         }
 
-        if (float.TryParse(e.NewValue, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed))
+        if (TryRead(e.NewValue, out float parsed))
         {
             float clamped = Math.Clamp(parsed, Min, Max);
             if (_value != clamped)
@@ -160,6 +166,27 @@ public class NumericField : MGStackPanel
         // Invalid text: silently ignore — value stays unchanged
     }
 
+    private bool TryRead(string text, out float value)
+    {
+        if (!IsInteger)
+        {
+            return EditorNumberText.TryReadFloat(text, out value);
+        }
+
+        bool read = EditorNumberText.TryReadInt(text, out int integer);
+        value = integer;
+        return read;
+    }
+
+    // A field that is left shows its value with a point, whatever separator was typed, and a refused comma goes away.
+    private void ShowPointAgain()
+    {
+        if (_textBox.Text.Contains(','))
+        {
+            SetValue(_value, notify: false);
+        }
+    }
+
     private void OnScrolled(object sender, BaseMouseScrolledEventArgs e)
     {
         if (!AcceptsMouseScrollWheel)
@@ -169,5 +196,18 @@ public class NumericField : MGStackPanel
 
         float delta = e.ScrollWheelDelta > 0 ? Step : -Step;
         SetValue(_value + delta, notify: true);
+    }
+
+    /// <summary>The box of the field, which says when it loses the keyboard focus.</summary>
+    private sealed class NumberTextBox(MGWindow window, Action left) : MGTextBox(window)
+    {
+        protected internal override void OnKeyboardFocusChanged(bool gained)
+        {
+            base.OnKeyboardFocusChanged(gained);
+            if (!gained)
+            {
+                left();
+            }
+        }
     }
 }

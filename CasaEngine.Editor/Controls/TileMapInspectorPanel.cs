@@ -159,7 +159,7 @@ internal sealed class TileMapInspectorPanel
             AddText(layer, "name", "Name", string.IsNullOrWhiteSpace(selectedLayer.Name) ? $"Layer {layerIndex}" : selectedLayer.Name!);
             AddNumber(layer, "index", "Index", layerIndex);
             layer.Property("visible", new InspectorProperty<bool>(() => isLayerVisible), "Visible");
-            AddText(layer, "zoffset", "Z offset", selectedLayer.zOffset.ToString("0.###", CultureInfo.CurrentCulture));
+            AddText(layer, "zoffset", "Z offset", selectedLayer.zOffset.ToString("0.###", CultureInfo.InvariantCulture));
             AddNumber(layer, "tiles", "Tiles", selectedLayer.tiles.Count);
             AddNumber(layer, "nonempty", "Non-empty", nonEmptyTileCount);
             AddNumber(layer, "collisiontiles", "Collision tiles", collisionTileCount);

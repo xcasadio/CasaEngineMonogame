@@ -68,7 +68,7 @@ internal sealed class EditorPreferencesPanel
         stack.TryAddChild(Number("Pan speed", EditorPreferenceBounds.PanSpeed2d, 0.1f,
             p => p.Camera2d.PanSpeed, (p, v) => p with { Camera2d = p.Camera2d with { PanSpeed = v } }));
         stack.TryAddChild(Number("Zoom steps per notch", EditorPreferenceBounds.ZoomStepsPerNotch2d, 1f,
-            p => p.Camera2d.ZoomStepsPerNotch, (p, v) => p with { Camera2d = p.Camera2d with { ZoomStepsPerNotch = (int)MathF.Round(v) } }));
+            p => p.Camera2d.ZoomStepsPerNotch, (p, v) => p with { Camera2d = p.Camera2d with { ZoomStepsPerNotch = (int)MathF.Round(v) } }, isInteger: true));
         stack.TryAddChild(CheckBox("Invert Y (pan)",
             p => p.Camera2d.InvertY, (p, v) => p with { Camera2d = p.Camera2d with { InvertY = v } }));
 
@@ -121,12 +121,14 @@ internal sealed class EditorPreferencesPanel
         EditorPreferenceRange range,
         float step,
         Func<EditorPreferences, float> read,
-        Func<EditorPreferences, float, EditorPreferences> write)
+        Func<EditorPreferences, float, EditorPreferences> write,
+        bool isInteger = false)
     {
         var field = new NumericField(_window, label, range.Min, range.Max, step)
         {
             AcceptsMouseScrollWheel = false,
             VerticalAlignment = VerticalAlignment.Center,
+            IsInteger = isInteger,
         };
         field.ValueChanged += (_, value) =>
         {

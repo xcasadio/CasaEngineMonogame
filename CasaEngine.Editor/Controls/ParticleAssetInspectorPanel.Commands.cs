@@ -1,3 +1,4 @@
+using CasaEngine.Editor.Inspector;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -296,7 +297,7 @@ public sealed partial class ParticleAssetInspectorPanel
 
         string SetFloat(Action<float> set, string label, float minimum, float maximum)
         {
-            if (!float.TryParse(rawValue, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) || !float.IsFinite(value))
+            if (!EditorNumberText.TryReadFloat(rawValue, out float value))
             {
                 return $"'{address}' expects a finite number.";
             }

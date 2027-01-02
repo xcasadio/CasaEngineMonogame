@@ -239,6 +239,18 @@ public sealed class MaterialInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_Float_Command_Reads_A_Decimal_Comma()
+    {
+        var (panel, material, _) = OpenMaterial();
+
+        Assert.True(panel.TryApplyPropertyValue("detail_tiling", "0,5", (_, _) => null, out string error), error);
+
+        Assert.True(material.TryGetPropertyValue("detail_tiling", out var stored));
+        Assert.True(stored.TryGetFloat(out float value));
+        Assert.Equal(0.5f, value);
+    }
+
+    [Fact]
     public void A_Vector2_Property_Is_Parsed_From_Its_Text_Form()
     {
         var (panel, material, _) = OpenMaterial();

@@ -104,6 +104,7 @@ public sealed class TimelineTransportBarTests
 
     [Theory]
     [InlineData("1.5", "seek 1.5")]
+    [InlineData("1,5", "seek 1.5")]
     [InlineData("9", "seek 2")]
     [InlineData("-1", "seek 0")]
     public void ATypedTime_GoesThere_WithinTheBounds(string typed, string request)
