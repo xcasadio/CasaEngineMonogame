@@ -1864,6 +1864,70 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void The_Last_Key_Of_A_Curve_Cannot_Be_Removed()
+    {
+        var rig = Open(emitterCount: 1, modules: [EmitterModuleType.SizeOverLife]);
+        const string curve = "emitters/emitter0/size_over_life/curve/editor";
+
+        Click(rig, Buttons(CustomRow(rig, curve)).Single(button => button.Content is MGTextBlock { Text: "Fade Out" }));
+        Click(rig, RemoveButtons().First());
+        MGButton last = Assert.Single(RemoveButtons());
+        Assert.False(last.IsEnabled);
+        Click(rig, last);
+
+        Assert.Single(Curve().Keys);
+        AssertEditsAndSaves(rig);
+
+        IEnumerable<MGButton> RemoveButtons() => Buttons(CustomRow(rig, curve)).Where(button => button.Content is MGTextBlock { Text: "Remove" });
+        FloatCurve Curve() => rig.Emitter(0).FindModule<SizeOverLifeModule>().Curve;
+    }
+
+    [Fact]
+    public void A_Change_The_History_Cannot_Record_Is_Taken_Back()
+    {
+        var rig = Open(emitterCount: 1, modules: [EmitterModuleType.SizeOverLife]);
+        int keys = rig.Emitter(0).FindModule<SizeOverLifeModule>().Curve.Keys.Count;
+
+        rig.Panel.ApplyChange(() => rig.Emitter(0).FindModule<SizeOverLifeModule>().Curve = new FloatCurve(), "Curve");
+
+        Assert.Equal(keys, rig.Emitter(0).FindModule<SizeOverLifeModule>().Curve.Keys.Count);
+        Assert.False(rig.Panel.IsDirty);
+        Assert.False(EditorHistoryService.Current.TryGet(Context, out _));
+        AssertEditsAndSaves(rig);
+    }
+
+    [Fact]
+    public void Every_Other_List_Can_Be_Emptied_And_The_Effect_Still_Saved()
+    {
+        var rig = Open(emitterCount: 1, modules: [EmitterModuleType.ColorOverLife]);
+        const string gradient = "emitters/emitter0/color_over_life/gradient/editor";
+
+        while (Buttons(CustomRow(rig, gradient)).FirstOrDefault(button => button.Content is MGTextBlock { Text: "Remove" }) is { } remove)
+        {
+            Assert.True(remove.IsEnabled);
+            Click(rig, remove);
+        }
+
+        ColorGradient emptied = rig.Emitter(0).FindModule<ColorOverLifeModule>().Gradient;
+        Assert.Equal((0, 0), (emptied.ColorKeys.Count, emptied.AlphaKeys.Count));
+        rig.Panel.RemoveBurst(0, rig.Emitter(0).Modules.FindIndex(module => module is BurstsModule), 0);
+        Assert.Empty(rig.Emitter(0).FindModule<BurstsModule>().Bursts);
+        AssertEditsAndSaves(rig);
+
+        rig.Panel.RemoveEmitter(0);
+        Assert.Empty(rig.Asset.Emitters);
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out string error), error);
+    }
+
+    // A change of the emitter is still accepted, and the file is written and read again.
+    private static void AssertEditsAndSaves(Rig rig)
+    {
+        Assert.True(rig.Panel.TryApplyPropertyValue("emitter0.max_particles", "77", out string error), error);
+        Assert.Equal(77, rig.Emitter(0).MaxParticles);
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out error), error);
+    }
+
+    [Fact]
     public void An_Asset_Without_Emitters_Says_So_And_Offers_Add_Emitter()
     {
         var rig = Open(emitterCount: 0);

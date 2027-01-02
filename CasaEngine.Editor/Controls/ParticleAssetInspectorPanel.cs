@@ -932,19 +932,23 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
     // Why the last change was not applied, null when it was.
     private string _lastChangeFailure;
 
-    private void ApplyChange(Action change, string label, bool refreshInspector = false)
+    internal void ApplyChange(Action change, string label, bool refreshInspector = false)
     {
         if (_particleAsset == null)
         {
             return;
         }
 
+        // Set until the change is known to be one the history can record.
+        EffectEditSnapshot? unrecorded = null;
         try
         {
             var beforeSnapshot = new EffectEditSnapshot(ParticleAssetEditing.Capture(_particleAsset), Selection.Capture());
+            unrecorded = beforeSnapshot;
             change();
 
             string afterData = ParticleAssetEditing.Capture(_particleAsset);
+            unrecorded = null;
             if (string.Equals(beforeSnapshot.Data, afterData, StringComparison.Ordinal))
             {
                 Selection.Restore(beforeSnapshot.Ids);
@@ -980,6 +984,12 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
         catch (Exception exception)
         {
             Logs.WriteException(exception);
+            // A state that cannot be captured would also refuse every later change and the save.
+            if (unrecorded is { } before)
+            {
+                ApplySerializedParticleAssetState(before, refreshInspector: true);
+            }
+
             _lastChangeFailure = $"Failed to update {label}: {exception.Message}";
             SetStatus(_lastChangeFailure);
         }
