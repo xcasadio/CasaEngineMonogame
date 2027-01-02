@@ -14,11 +14,14 @@ A game can change the speed, the emission scale and the tint of a whole particle
 - A setting of a module ([ADR-0656](0656-a-particle-emitter-is-a-stack-of-modules.md)) may be bound to one parameter, which multiplies it or, for a plain setting, replaces it. Settings that size memory or choose the drawing cannot be bound.
 - Values are read once per emitter at the start of a step. They live in the component, never in the asset.
 - A value comes from the default, the entity, the game code, the `particles` element of a `.vfx`, or the cutscene action `SetParticleParameter`. The last write wins.
-- The parameters of a `.vfx` and of a cutscene stay numbers; a vector or a colour takes one number per component. `camera_offset_parameter` is kept and the camera offset cannot be bound.
+- The parameters of a `.vfx` stay numbers; a vector or a colour takes one number per component. The cutscene action sets a number parameter only; a vector or a colour from a cutscene is left for later.
+- A game skips a cutscene by stopping its play. Every end of a play gives the changes it has started their final value at once; an action not yet reached is not applied.
+- `camera_offset_parameter` is kept and the camera offset cannot be bound. Integers, booleans, choices, assets, bursts, ribbon smoothing and the grids of the mesh and shape settings cannot be bound either.
 
 ## Consequences
 
 - Variants of an effect no longer need a copy of its file.
 - No cost per particle and no allocation. A change made between two frames is seen at the next step.
+- Changing a value draws nothing. A range that a value brings down to a single number draws nothing either, so the following draws of the emitter shift: the particles stay reproducible, but not the same draw for draw.
 - Renaming a parameter breaks the entities, effects and games that name it; loading reports it.
 - Textures, models, booleans and formulas are not parameters.

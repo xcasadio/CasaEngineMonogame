@@ -54,6 +54,11 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Validation : tests d'édition, d'annulation et d'enregistrement ; éditeur lancé et capturé sur une copie de projet.
   - Commit : `feat(editor): set particle parameters on entities and effects`
 
+- [ ] ⏳ 2.3 Avertir, dans la validation de la cutscene, d'un `SetParticleParameter` non attendu dont la durée dépasse la fin de la séquence.
+  - Dépend de : 1.4.
+  - Validation : tests de l'avertissement et de son absence ; la cutscene reste jouable.
+  - Commit : `feat(cutscenes): warn about a particle change that outlasts its sequence`
+
 ## 3. Démo, documents, essai
 
 - [ ] ⏳ 3.1 Ajouter à `ParticleModulesDemo` un état où deux entités jouent le même effet avec des valeurs différentes, l'une changée en cours de jeu, et son `.particle`.
@@ -74,6 +79,12 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
 - **Q1. Trois types suffisent-ils ?** Conseil : oui. Une texture en paramètre touche au regroupement des dessins ; à faire si un jeu le demande.
 - **Q2. L'action de cutscene dès maintenant ?** Conseil : oui, un commit. Sans elle, une cutscene ne règle que les particules d'un `.vfx`.
 - **Q3. Une piste de `.vfx` qui anime un paramètre ?** Conseil : plus tard ; les courbes du `.particle` couvrent déjà la vie d'une particule.
+
+Réponses de l'auteur aux questions de la relecture de la phase 1 (2027-01-02), closes :
+
+- Un changement non attendu encore en cours à la fin normale saute à sa valeur finale ; l'éditeur avertit quand sa durée dépasse la fin de la séquence (tâche 2.3).
+- Une action pas encore commencée n'est pas appliquée à l'arrêt.
+- Vecteur et couleur depuis une cutscene : plus tard.
 
 ## Workflow follow-up
 
