@@ -43,6 +43,20 @@ Pour un type de projet, une clé inconnue ou une valeur du mauvais type SHALL ê
 - **WHEN** seul le `name` d'un réglage change
 - **THEN** chaque matériau garde sa valeur
 
+### Requirement: Valeur hors bornes
+
+Une valeur hors des bornes d'un réglage d'un type de projet SHALL être ramenée à la borne la plus proche, dans un matériau comme en valeur par objet, avec un avertissement qui nomme le fichier, le réglage, la valeur lue et la valeur retenue. L'avertissement SHALL être unique par matériau et par réglage.
+
+#### Scenario: Matériau hors bornes
+
+- **WHEN** un `.material` donne 12 à un réglage borné à 8
+- **THEN** il est dessiné avec 8, un avertissement le dit, et l'enregistrement suivant écrit 8
+
+#### Scenario: Valeur par objet hors bornes
+
+- **WHEN** une entité donne 0 à un réglage dont le minimum est 0,5
+- **THEN** elle est dessinée avec 0,5 et un avertissement le dit
+
 ### Requirement: Mode de surface
 
 Quand le `.matdef` donne `surface`, il SHALL fixer la file, le mélange et la profondeur de tous ses matériaux ; quand il donne `two_sided`, il SHALL fixer leurs faces. Un état que le `.matdef` ne fixe pas SHALL venir du `.material`.

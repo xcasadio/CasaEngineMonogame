@@ -56,7 +56,7 @@ Une médiane de 1,5 s au plus autorise l'Apply automatique (D9). Entre les deux,
 
 `definition_id` vaut un nom court pour un type intégré, ou l'identifiant d'asset d'un `.matdef`. Le registre charge le `.matdef` à la première demande par le catalogue, le garde, et l'oublie quand le fichier ou le projet change. Les types de projet n'entrent pas dans l'index par classe C# : la règle « une classe, un type » reste vraie pour le code.
 
-Pour un type de projet seulement, une clé inconnue ou une valeur du mauvais type est ignorée avec un avertissement, et la valeur par défaut s'applique. Elle disparaît au prochain enregistrement du matériau. Les types intégrés restent stricts.
+Pour un type de projet seulement, une clé inconnue ou une valeur du mauvais type est ignorée avec un avertissement, et la valeur par défaut s'applique. Elle disparaît au prochain enregistrement du matériau. Une valeur du bon type mais hors des bornes est ramenée à la borne la plus proche, avec un avertissement, y compris en valeur par objet (décision de l'auteur, 2027-01-02). Les types intégrés restent stricts.
 
 Le shader vient du `.matdef` ; un `shader_asset_id` non vide dans le `.material` l'emporte, comme aujourd'hui. L'héritage d'un parent marche entre matériaux du même type.
 
@@ -159,7 +159,7 @@ Un gabarit plus récent ne réécrit rien à l'ouverture d'un projet : les ancie
 
 ### D12. Essai de `MGGraphView`
 
-Avant de s'appuyer dessus (tâche 0.3) : relecture du code et essai dans un panneau de l'éditeur, avec 30 puis 60 nœuds. Mesures : 0 octet alloué par image au repos, au plus 2 ms de processeur par image pour le panneau, zoom, tirage de fil, palette et raccourcis sans prendre ceux de l'éditeur. Un défaut localisé devient une tâche avant 3.2. Un défaut de conception bloque l'étape 3, pas les étapes 1 et 2.
+Avant de s'appuyer dessus (tâche 0.3) : relecture du code et essai dans un panneau de l'éditeur, avec 30 puis 60 nœuds. Mesures : 0 octet alloué par image au repos, au plus 2 ms de processeur par image pour le panneau à 30 nœuds et 4 ms à 60 (relevé par l'auteur le 2027-01-02), zoom, tirage de fil, palette et raccourcis sans prendre ceux de l'éditeur. Un défaut localisé devient une tâche avant 3.2. Un défaut de conception bloque l'étape 3, pas les étapes 1 et 2.
 
 ### D13. Ombres jusqu'à l'étape 4
 
