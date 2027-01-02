@@ -10,11 +10,13 @@ Tailles : S petite, M moyenne, L grande.
 
 ## 0. Preuve (arrêt si 0.2 échoue)
 
-- [ ] ⏳ 0.1 (M) Écrire le gabarit Unlit pour modèles statiques et le remplir à la main : équivalent d'`UnlitTexture`, puis surface lourde (D1, D4, D5).
+- [x] ✅ 0.1 (M) Écrire le gabarit Unlit pour modèles statiques et le remplir à la main : équivalent d'`UnlitTexture`, puis surface lourde (D1, D4, D5).
   - Fichiers : `CasaEngine.EditorServices/MaterialGraphs/Templates/`, tests.
   - Tests : image identique dans chaque cas de D1 (`[GpuFact]`) ; `sampler_state` réellement appliqué sous OpenGL ; les deux surfaces compilent.
   - Documentation : aucune, rien n'est encore utilisable.
   - Commit : `feat(materials): add the unlit surface template`
+  - Fait : `MaterialGraphs/MaterialSurfaceTemplate.cs` et `Templates/UnlitStaticMesh.fxtemplate`. Les quinze cas comparés à `UnlitTexture` ne diffèrent d'aucun pixel ; le filtrage écrit dans le `.fx` l'emporte sur celui du matériau sous OpenGL.
+  - Précision apportée à D5 : en Masked, le découpage lit `OpacityMask × Alpha` (l'opacité du matériau), comme `UnlitTexture` quand un matériau s'efface ; sans cela le cas « test alpha, effacé » diffère.
 - [ ] ⏳ 0.2 (S) Mesurer et décider. Ajouter le compteur d'instructions et la mesure du temps, à lancer à la main ; noter ici machine, chiffres et verdict de chaque ligne de D1. Un seuil manqué : ⚠️, question dans « Points ouverts », arrêt complet.
   - Dépend de : 0.1. Machine au repos, aucune suite en cours.
   - Fichiers : `CasaEngine.Shaders/` (compteur), tests, ce fichier.
