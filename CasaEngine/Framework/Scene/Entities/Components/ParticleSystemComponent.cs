@@ -547,15 +547,25 @@ public class ParticleSystemComponent : SceneComponent
 
         foreach (JProperty property in node.Properties())
         {
-            ParameterOverrides[property.Name] = property.Value switch
+            try
             {
-                JValue { Type: JTokenType.Integer or JTokenType.Float } number => ParticleParameterValue.From(number.GetSingle()),
-                JObject vector when vector.ContainsKey("x") => ParticleParameterValue.From(vector.GetVector3()),
-                JObject color when color.ContainsKey("r") => ParticleParameterValue.From(color.GetColor()),
-                _ => throw new InvalidOperationException($"{nameof(ParticleSystemComponent)}.parameters.{property.Name}: expected a number, a vector or a color."),
-            };
+                ParameterOverrides[property.Name] = ReadParameterValue(property.Value);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                throw new InvalidOperationException($"{nameof(ParticleSystemComponent)}.parameters.{property.Name}: {exception.Message}", exception);
+            }
         }
     }
+
+    private static ParticleParameterValue ReadParameterValue(JToken token)
+        => token switch
+        {
+            JValue { Type: JTokenType.Integer or JTokenType.Float } number => ParticleParameterValue.From(number.GetSingle()),
+            JObject vector when vector.ContainsKey("x") => ParticleParameterValue.From(vector.GetVector3()),
+            JObject color when color.ContainsKey("r") => ParticleParameterValue.From(color.GetColor()),
+            _ => throw new InvalidOperationException("expected a number, a vector or a color."),
+        };
 
     protected void RebuildRuntime(ParticleEffectAsset particleEffectAsset)
         => RebuildRuntime(particleEffectAsset, particleEffectAsset.Seed);

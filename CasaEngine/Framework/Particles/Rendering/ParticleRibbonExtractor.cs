@@ -23,7 +23,7 @@ internal static class ParticleRibbonExtractor
         DrawModule renderer = emitter.Draw;
         bool localSpace = emitter.Definition.SimulationSpace == ParticleSimulationSpace.Local;
         Vector3? widthAxis = trail.Alignment == RibbonAlignment.Axis
-            ? Vector3.Normalize(Vector3.Transform(trail.WidthAxis, ParticleMeshResources.EmitterOrientation(worldMatrix)))
+            ? DirectionOrZero(Vector3.Transform(trail.WidthAxis, ParticleMeshResources.EmitterOrientation(worldMatrix)))
             : null;
 
         // The colours of the corners have 8 bits: the strongest intensity of the gradient goes to the packet, its part to the corners.
@@ -106,6 +106,13 @@ internal static class ParticleRibbonExtractor
             packet.SetExplicitQuads(first, count - 1);
             destination.Add(packet);
         }
+    }
+
+    // A parameter may bring a width axis to zero (ADR-0657): the ribbon then has no width, and stays finite.
+    private static Vector3 DirectionOrZero(Vector3 axis)
+    {
+        float lengthSquared = axis.LengthSquared();
+        return lengthSquared > 1e-12f ? axis / MathF.Sqrt(lengthSquared) : Vector3.Zero;
     }
 
     /// <summary>The strongest intensity of a gradient, 1 without a colour key.</summary>

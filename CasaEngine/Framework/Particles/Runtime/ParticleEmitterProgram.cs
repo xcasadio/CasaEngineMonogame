@@ -103,7 +103,7 @@ internal sealed class ParticleEmitterProgram
         {
             _forces = new ParticleForceField(forces, definition.MaxParticles);
         }
-        MeshMotion = ParticleMeshMotion.Create(stack);
+        MeshMotion = ParticleMeshMotion.Create(definition, stack);
         if (_draw is { RenderMode: ParticleRenderMode.Mesh, MeshAlignment: ParticleMeshAlignment.Velocity }
             or { RenderMode: ParticleRenderMode.StretchedBillboard })
         {

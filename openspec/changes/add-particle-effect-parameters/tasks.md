@@ -2,7 +2,7 @@
 
 Branche : `feat/particle-effect-parameters`, partie de `feat/particle-module-stack` après la clôture d'`add-particle-module-stack`.
 
-**Plan approuvé par l'auteur** (transmis par le coordinateur, 2027-01-02). Arrêt pour relecture à la fin de la phase 1.
+**Plan approuvé par l'auteur** (transmis par le coordinateur, 2027-01-02). Arrêt pour relecture à la fin de la phase 1, puis de la phase 2.
 
 Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche, un commit, qui contient la mise à jour de ce fichier. Après chaque tâche de code : builds des deux solutions et tests ciblés du domaine touché.
 
@@ -32,6 +32,13 @@ Statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠�
   - Validation : plusieurs cadences, saut, entité sans composant ou avec deux, catalogue.
   - Commit : `feat(cutscenes): change a particle parameter over time`
   - Résultat (2027-01-02) : action `SetParticleParameter` (`entity`, `parameter`, `value`, `duration` en secondes, `wait` vrai par défaut), catalogue, inspecteur, résumé, timeline et validation compris. Elle règle un paramètre de type nombre ; l'entité a exactement un composant de particules, sinon la lecture échoue avec un message. Le moteur n'a pas de « passer la cutscene » : un jeu passe une cutscene en arrêtant sa lecture. Toute fin de lecture (terminée, arrêtée, échouée, remplacée) donne donc aussitôt la valeur finale aux changements en cours, même non attendus. Une action ultérieure sur le même paramètre reprend la main. 4300 tests de cutscene réussis ; builds des deux solutions sans erreur.
+
+- [x] ✅ 1.5 Corriger les défauts 1 à 3 de la relecture de la phase 1.
+  - Validation : un test rouge avant, vert après, pour chacun.
+  - Commit : `fix(particles): keep bound values from stopping a rotation, breaking a ribbon or hiding a bad entity value`
+  - Résultat (2027-01-02) : une rotation de modèle liée existe quelle que soit la valeur de départ ; un axe de ruban ramené à zéro donne un ruban sans largeur, fini ; une valeur d'entité mal formée nomme le composant et le paramètre. Les trois tests étaient rouges avant. Tests des particules réussis.
+- [ ] ⏳ 1.6 Tester la fin d'une lecture de cutscene sur échec et sur remplacement (défaut 7).
+  - Commit : `test(cutscenes): cover a failed and a replaced play for a particle change`
 
 ## 2. Éditeur
 
