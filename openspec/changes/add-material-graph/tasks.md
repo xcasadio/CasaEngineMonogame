@@ -17,11 +17,21 @@ Tailles : S petite, M moyenne, L grande.
   - Commit : `feat(materials): add the unlit surface template`
   - Fait : `MaterialGraphs/MaterialSurfaceTemplate.cs` et `Templates/UnlitStaticMesh.fxtemplate`. Les quinze cas comparés à `UnlitTexture` ne diffèrent d'aucun pixel ; le filtrage écrit dans le `.fx` l'emporte sur celui du matériau sous OpenGL.
   - Précision apportée à D5 : en Masked, le découpage lit `OpacityMask × Alpha` (l'opacité du matériau), comme `UnlitTexture` quand un matériau s'efface ; sans cela le cas « test alpha, effacé » diffère.
-- [ ] ⏳ 0.2 (S) Mesurer et décider. Ajouter le compteur d'instructions et la mesure du temps, à lancer à la main ; noter ici machine, chiffres et verdict de chaque ligne de D1. Un seuil manqué : ⚠️, question dans « Points ouverts », arrêt complet.
+- [x] ✅ 0.2 (S) Mesurer et décider. Ajouter le compteur d'instructions et la mesure du temps, à lancer à la main ; noter ici machine, chiffres et verdict de chaque ligne de D1. Un seuil manqué : ⚠️, question dans « Points ouverts », arrêt complet.
   - Dépend de : 0.1. Machine au repos, aucune suite en cours.
   - Fichiers : `CasaEngine.Shaders/` (compteur), tests, ce fichier.
   - Tests : même compte pour deux compilations ; compte exact sur un petit GLSL écrit pour le test.
   - Commit : `test(materials): measure the surface template against its limits`
+  - Mesures du 2027-01-02, AMD Ryzen 9 9900X, Windows 11, charge processeur 9 % au départ (23 % à la fin, d'autres lots sur la machine), compilateur `mgfxc` lancé par `dotnet <dll>`. À relancer : `CASAENGINE_MEASURE_SURFACE=1` et le filtre `MeasureTheTemplate`.
+
+    | Ligne de D1 | Mesure | Limite | Verdict |
+    | --- | --- | --- | --- |
+    | Compilation de la surface lourde, 10 fois après chauffe | médiane 0,28 s, maximum 0,30 s | 5 s et 10 s | passe |
+    | Instructions, surface équivalente | 118 contre 124 pour `Unlit_Textured` | 136 (+10 %) | passe |
+    | Instructions, surface lourde | 242 | 384 | passe |
+    | Image, quinze cas | 0 pixel différent | 0 | passe |
+
+    La médiane sous 1,5 s autorise l'Apply automatique (D9).
 - [ ] ⏳ 0.3 (S) Relire et essayer `MGGraphView` avec 30 puis 60 nœuds dans un panneau d'essai non livré (D12). Noter ici les mesures, les défauts et l'effet sur l'étape 3.
   - Dépend de : 0.2 réussie.
   - Tests : suite `Graph` de MGUI ; allocation et temps par image mesurés ; rejeu d'entrées et captures.
