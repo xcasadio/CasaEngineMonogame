@@ -67,7 +67,7 @@ In a world, a selected entity (or a selected particle component) with an effect 
 | **Reload** | Inspector, under the status | Reads the file again into the panel. Refused while the panel holds unsaved changes: the status then ends as "Unable to reload particle asset.". |
 | **Add Emitter** | **Emitters** category | Appends an emitter named `Emitter <n>` with the default values of a new emitter. |
 | **Move up**, **Move down** | Top of an emitter | Changes the order of the emitters. |
-| **Remove** | Top of an emitter | Removes that emitter. |
+| **Remove** | Top of an emitter | Removes that emitter, and in the same undoable step the sub-emitter rules of the other emitters that targeted it; the status line says how many and from which emitters. |
 | **+ Add Module** | Section header of System Overview | Adds the module after the last one of its group and selects it. |
 | Check box of a module | System Overview, or **Enabled** in the Inspector | Switches the module off or on; it keeps its settings. |
 | **Move up**, **Move down** | Top of a module | Moves the module within its group. The forces act in the order of the stack, and the other actions keep their relative order. |

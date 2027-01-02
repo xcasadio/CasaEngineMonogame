@@ -1608,7 +1608,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
-    public void SubEmitter_Target_Tracks_Identity_And_An_Invalid_Removal_Is_Undoable()
+    public void SubEmitter_Target_Tracks_Identity_And_Removing_The_Target_Is_Undoable()
     {
         var rig = Open(emitterCount: 4);
         using var panel = rig.Panel;
@@ -1666,14 +1666,36 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(new ParticleSubEmitterRule(ParticleEventKind.Contact, target, 3), Assert.Single(rig.Emitter(0).SubEmitters));
 
         panel.RemoveEmitter(1);
-        Assert.Contains("unknown emitter identifier", Assert.IsType<MGTextBlock>(CustomRow(rig, "problems/state")).Text);
-        Assert.False(panel.TrySaveLoadedAsset(out error));
-        Assert.Contains(target.ToString(), error);
+        Assert.Empty(rig.Emitter(0).SubEmitters);
+        Assert.Empty(rig.Asset.Validate());
+        Assert.True(panel.TrySaveLoadedAsset(out error), error);
         Stack().Undo();
         Assert.Equal(target, rig.Emitter(1).EmitterId);
+        Assert.Equal(new ParticleSubEmitterRule(ParticleEventKind.Contact, target, 3), Assert.Single(rig.Emitter(0).SubEmitters));
         Assert.Empty(rig.Asset.Validate());
         Stack().Redo();
-        Assert.Contains("unknown emitter identifier", Assert.IsType<MGTextBlock>(CustomRow(rig, "problems/state")).Text);
+        Assert.Single(rig.Asset.Emitters, emitter => emitter.EmitterId == rig.Emitter(0).EmitterId);
+        Assert.Empty(rig.Emitter(0).SubEmitters);
+    }
+
+    [Fact]
+    public void Removing_An_Emitter_Removes_The_Sub_Emitter_Rules_That_Target_It()
+    {
+        var rig = Open(emitterCount: 2);
+        ParticleEmitterDefinition target = rig.Emitter(1);
+        target.SimulationSpace = ParticleSimulationSpace.World;
+        target.EmitterId = Guid.NewGuid();
+        rig.Emitter(0).EmitterId = Guid.NewGuid();
+        rig.Emitter(0).SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Birth, target.EmitterId, 1));
+
+        rig.Panel.RemoveEmitter(1);
+
+        Assert.Empty(rig.Emitter(0).SubEmitters);
+        Assert.Contains("1 sub-emitter rule(s)", rig.Panel.StatusMessage);
+        AssertEditsAndSaves(rig);
+        UndoAll();
+        Assert.Equal(2, rig.Asset.Emitters.Count);
+        Assert.Single(rig.Emitter(0).SubEmitters);
     }
 
     [Fact]

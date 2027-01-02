@@ -778,6 +778,9 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
 
     internal void RemoveEmitter(int emitterIndex)
     {
+        var removedRules = 0;
+        List<string> ruleOwners = [];
+        _lastChangeFailure = null;
         ApplyChange(
             () =>
             {
@@ -786,11 +789,34 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
                     return;
                 }
 
+                Guid removedId = _particleAsset.Emitters[emitterIndex].EmitterId;
                 Selection.Remove(EmitterPrefix, _particleAsset.Emitters.Count, emitterIndex);
                 _particleAsset.Emitters.RemoveAt(emitterIndex);
+
+                // A rule whose target is gone would refuse the save: it leaves in the same change.
+                if (removedId == Guid.Empty)
+                {
+                    return;
+                }
+
+                for (var index = 0; index < _particleAsset.Emitters.Count; index++)
+                {
+                    ParticleEmitterDefinition emitter = _particleAsset.Emitters[index];
+                    int removed = emitter.SubEmitters.RemoveAll(rule => rule.TargetEmitterId == removedId);
+                    if (removed > 0)
+                    {
+                        removedRules += removed;
+                        ruleOwners.Add(EmitterTitle(emitter, index));
+                    }
+                }
             },
             "Remove Emitter",
             refreshInspector: true);
+
+        if (removedRules > 0 && _lastChangeFailure == null)
+        {
+            SetStatus($"Removed {removedRules} sub-emitter rule(s) that targeted the removed emitter, from: {string.Join(", ", ruleOwners)}. Undo puts everything back.");
+        }
     }
 
     internal void MoveEmitter(int emitterIndex, int delta)
@@ -1129,6 +1155,9 @@ public sealed partial class ParticleAssetInspectorPanel : IDisposable
             ? string.Empty
             : IsDirty ? "Modified" : string.Empty;
     }
+
+    /// <summary>The text of the status line, for tests.</summary>
+    internal string StatusMessage => _statusText?.Text;
 
     private void SetStatus(string message)
     {
