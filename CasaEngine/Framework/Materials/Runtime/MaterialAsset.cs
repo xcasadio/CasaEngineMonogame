@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Materials.Runtime;
@@ -285,6 +286,19 @@ public sealed class MaterialAsset : ObjectBase
         foreach (var pair in _propertyValues)
         {
             // The bounds of a project type bring a number to them, as when the material is read: it is not lost.
+            if (definition.Project != null && !MaterialValueBounds.IsFinite(pair.Value))
+            {
+                if (MaterialDefinitionRegistry.ShouldWarnIgnoredValue(Id, pair.Key))
+                {
+                    Logs.WriteWarning(
+                        $"Material '{Name}' ({Id}): the value of '{pair.Key}' is ignored, the default applies ({MaterialValueBounds.NotFiniteReason}).");
+                }
+
+                keysToRemove ??= new List<string>();
+                keysToRemove.Add(pair.Key);
+                continue;
+            }
+
             if (definition.Project != null
                 && definition.TryGetProperty(pair.Key, out var bounded)
                 && bounded.ValueType == MaterialPropertyType.Float

@@ -76,13 +76,18 @@ public static class MaterialAssetJsonSerializer
         }
         else if (MaterialValueJsonSerializer.TryLoad(propertyDefinition.ValueType, propertyNode.Value, out var value, out reason))
         {
-            if (value.TryGetFloat(out float number))
+            bool finite = MaterialValueBounds.IsFinite(value);
+            if (finite && value.TryGetFloat(out float number))
             {
                 value = MaterialValue.FromFloat(MaterialValueBounds.Clamp(
                     propertyDefinition, number, materialAsset.Id, materialAsset.Name, fromObject: false));
             }
 
-            if (propertyDefinition.IsValueCompatible(value, out reason))
+            if (!finite)
+            {
+                reason = MaterialValueBounds.NotFiniteReason;
+            }
+            else if (propertyDefinition.IsValueCompatible(value, out reason))
             {
                 materialAsset.SetPropertyValue(propertyDefinition.Key, value);
                 return;

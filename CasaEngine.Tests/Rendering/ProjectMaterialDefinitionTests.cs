@@ -299,6 +299,67 @@ public sealed class ProjectMaterialDefinitionTests : IDisposable
         Assert.Contains("7 was read", Assert.Single(warnings.Of("power")));
     }
 
+    [Theory]
+    [InlineData("Float", "NaN")]
+    [InlineData("Float", "Infinity")]
+    [InlineData("Float", "-Infinity")]
+    [InlineData("Vector3", """{ "x": 1, "y": NaN, "z": 2 }""")]
+    public void AValueThatIsNotAFiniteNumber_IsIgnoredWithAWarning_AndTheDefaultApplies(string type, string written)
+    {
+        Publish(Shield.Replace("\"type\": \"Color\"", $"\"type\": \"{type}\"")
+            .Replace(", \"default\": { \"r\": 64, \"g\": 160, \"b\": 255, \"a\": 255 }", string.Empty));
+        string key = type == "Float" ? "power" : "color";
+        using var warnings = new Warnings();
+
+        var material = LoadMaterial($$"""{ "{{key}}": {{written}} }""");
+
+        Assert.False(material.HasLocalPropertyValue(key));
+        Assert.Contains("finite", Assert.Single(warnings.Of(key)));
+    }
+
+    [Fact]
+    public void AnObjectValueThatIsNotAFiniteNumber_IsIgnoredWithAWarning()
+    {
+        Publish(Shield);
+        var material = LoadMaterial("""{ "power": 4 }""");
+        var instance = new MaterialInstanceData();
+        instance.SetPropertyOverride("power", MaterialValue.FromFloat(float.NaN));
+        var block = new MaterialPropertyBlock();
+        using var warnings = new Warnings();
+
+        MaterialInstancePropertyBlockMapper.Apply(block, material, instance);
+
+        Assert.True(block.IsEmpty);
+        Assert.Contains("finite", Assert.Single(warnings.Of("power")));
+    }
+
+    [Fact]
+    public void AValueGivenByCodeThatIsNotAFiniteNumber_IsNotDrawn()
+    {
+        Publish(Shield);
+        var material = LoadMaterial("{}");
+        material.SetPropertyValue("power", MaterialValue.FromFloat(float.NaN));
+        using var warnings = new Warnings();
+
+        var runtime = (ParameterMaterial)new MaterialCompiler().CompileRuntimeMaterial(material, new AssetContentManager());
+
+        Assert.Equal(3f, runtime.ValueAt(1).X);
+        Assert.Contains("finite", Assert.Single(warnings.Of("power")));
+    }
+
+    [Theory]
+    [InlineData("\"default\": 3", "\"default\": NaN", "parameters[1].default")]
+    [InlineData("\"min\": 0.5", "\"min\": -Infinity", "parameters[1].min")]
+    [InlineData("\"max\": 8", "\"max\": NaN", "parameters[1].max")]
+    public void ADefinitionWithANumberThatIsNotFinite_IsRefused(string search, string replacement, string field)
+    {
+        Publish(Shield.Replace(search, replacement));
+
+        var exception = Assert.Throws<InvalidDataException>(() => MaterialDefinitionRegistry.GetRequiredById(DefinitionId.ToString()));
+
+        Assert.Contains($"'{field}'", exception.Message);
+    }
+
     [Fact]
     public void EachIgnoredValue_IsWarnedOncePerMaterialAndKey()
     {
