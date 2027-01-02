@@ -82,7 +82,7 @@ public sealed class ParticleStackPerformanceTests
             }
 
             Array.Sort(times);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            long before = AllocationWindow.Start();
             for (int step = 0; step < 300; step++)
             {
                 instance.Update(1f / 60f);

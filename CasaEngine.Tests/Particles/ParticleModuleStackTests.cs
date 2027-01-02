@@ -375,7 +375,7 @@ public sealed class ParticleModuleStackTests
         emitter.Emit(8);
         emitter.Update(1f / 30f);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int step = 0; step < 600; step++)
         {
             emitter.Update(1f / 30f);
