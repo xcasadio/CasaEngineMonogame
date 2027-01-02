@@ -1,7 +1,7 @@
 # Build an energy shield material graph
 
 > **Status:** Implemented
-> **Verified against:** `6bb9736ca`
+> **Verified against:** `cbb4d447d`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** Build a transparent, animated shield as a material graph, save it, correct an error, undo, make three materials of the generated type and publish the project.
 > **Code:** `CasaEngine.Editor/Controls/MaterialGraphPanel.cs`, `CasaEngine.Editor/Controls/MaterialGraphInspector.cs`, `CasaEngine.EditorServices/MaterialGraphs/MaterialGraphBuild.cs`, `CasaEngine.EditorServices/MaterialGraphs/MaterialGraphFiles.cs`, `Projects/MaterialGraphSample`
@@ -16,25 +16,24 @@ Intermediate, about 30 minutes.
 
 ## Prerequisites
 
-- Windows, the .NET 9 SDK, and both solutions built: `dotnet build CasaEngine.MonoGame.sln` and `dotnet build CasaEngine.Editor.MonoGame.sln`.
-- The publishing tool: `dotnet build Tools/CasaEngine.Publish/CasaEngine.Publish.csproj`.
-- No earlier tutorial. [materials.md](materials.md) explains what a material is.
+- Windows, the .NET 9 SDK, and both solutions built: `dotnet build CasaEngine.MonoGame.sln` and `dotnet build CasaEngine.Editor.MonoGame.sln`. The second one builds the editor and the publishing tool.
+- No earlier tutorial. [materials-workflow.md](../engine/materials-workflow.md) gives the vocabulary of materials.
 
 ## Starting project or scene
 
-Copy `Projects/MaterialGraphSample` to a folder outside the repository and open the copy:
+Copy `Projects/MaterialGraphSample` to a folder outside the repository, then open the copy. Run the command from the root of the repository:
 
 ```
-dotnet CasaEngine.Editor.dll --project <copy>/MaterialGraphSample.json
+dotnet CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.dll --project <copy>/MaterialGraphSample.json
 ```
 
 The sample already holds a `Shield` graph. Leave it: you build your own, `EnergyShield`, and can compare the two.
 
 ## Ordered steps
 
-1. In the Content Browser, right-click the `Materials` folder and pick `Create Material Graph`, then give the file the name `EnergyShield`. Not replayed as written: the graph was created with the remote command `material_graph.create` (`{"name":"EnergyShield","folder":"Materials"}`), which needs the editor started with `--remote`.
-2. Double-click `EnergyShield.materialgraph`. The graph holds the `Surface` node only.
-3. Turn the mouse wheel down four notches to see more of the graph, and drag the `Surface` node to the lower right.
+1. In the grid of the Content Browser (not in the folder tree), right-click the `Materials` folder and pick `Create Material Graph`. The file `NewMaterialGraph.materialgraph` is created in it and opens.
+2. Double-click the `Materials` folder in the grid, right-click `NewMaterialGraph.materialgraph`, pick `Rename`, type `EnergyShield` and press Enter. The graph stays open, and its tab takes the new name at the first save. The graph holds the `Surface` node only.
+3. Turn the mouse wheel down four notches to see more of the graph, and drag the `Surface` node to the lower right. Dragging with the middle button moves the view. The button at the top right of the document maximizes the graph, which gives room for the wiring and hides the Inspector until you restore it.
 4. Add sixteen nodes: right-click an empty place and pick the entry. Keep them apart, since a right-click on a node opens the menu of the node.
 
    | Entry | Count | Role in this tutorial |
@@ -50,12 +49,14 @@ The sample already holds a `Shield` graph. Leave it: you build your own, `Energy
    | `Math / Add` | 1 | `energy` |
    | `Math / Saturate` | 1 | `clamped` |
 
+   The names of the last column are marks of this tutorial: only `Number`, `Color` and `Texture` have a `Name` on screen. Lay the nodes out as in the picture of [Expected result](#expected-result), where comments name the nodes that share a title, so that you can tell them apart (`Comment`, in the same menu, adds one).
+
 5. Select each node and set these rows in the Inspector. Type a value, then press Enter.
 
    | Node | Row | Value |
    |---|---|---|
    | `Color` | `Name` | `Shield color` |
-   | `Color` | `Default` | a blue; click the swatch, pick it, press Enter (the replay picked `#4099FAFF`) |
+   | `Color` | `Default` | a blue; click the swatch, pick the hue and the shade, press Enter (the replay got `#4198F9FF`) |
    | first `Number` | `Name`, `Default`, `Minimum`, `Maximum` | `Edge width`, `3`, `0.5`, `8` |
    | second `Number` | `Name`, `Default`, `Minimum`, `Maximum` | `Flow speed`, `0.15`, `0`, `2` |
    | slow `Noise` | `Scale` | `6` |
@@ -92,26 +93,26 @@ The sample already holds a `Shield` graph. Leave it: you build your own, `Energy
 7. Click an empty place, so that the Inspector shows the surface, and set `Surface` to `Transparent`.
 8. Press Ctrl+S. The editor writes the graph, then `EnergyShield.fx` and `EnergyShield.matdef` next to it.
 9. Make an error: select `Edge width` and set `Default` to `20`. The node is bordered in red and the line under the graph reads `Error: Edge width: The default is outside the bounds.` Set it back to `3`.
-10. Clear `Auto apply`, set `Surface` to `Opaque`: the preview does not change. Press `Apply`: it does. Set `Surface` to `Transparent` again, press `Apply`, and check `Auto apply`.
+10. Clear `Auto apply`, set `Surface` to `Opaque`: the preview does not change, and the toolbar says `Preview out of date: press Apply`. Press `Apply`: it does. Set `Surface` to `Transparent` again, press `Apply`, and check `Auto apply`.
 11. In the shape list of the toolbar, pick `Plane`, then `Sphere` again.
 12. Click an empty place of the graph and press Ctrl+Z until only the `Surface` node is left, then Ctrl+Y until the graph is back. The history keeps 100 steps. Press Ctrl+S.
-13. Right-click `EnergyShield.matdef` and pick `Create Material`, three times, and set the parameters of each material, then save it. Not replayed as written: the materials were created, edited and saved with the remote commands `material.create` (`definition` = `Materials/EnergyShield.matdef`), `material.set_property` and `material.save`.
+13. Right-click `EnergyShield.matdef` and pick `Create Material`, three times. The editor creates and opens `EnergyShield.material`, `EnergyShield_2.material` and `EnergyShield_3.material`. Rename them `ThinRed`, `WideGold` and `FastGreen` in the Content Browser, as in step 2. The tabs keep their first names. In the tab of each material, set its parameters (pick the colour as in step 5), then press Ctrl+S: the line above the parameters names the renamed file. `Edge width` and `Flow speed` are sliders with no text box, so their values are approximate.
 
     | Material | `Shield color` | `Edge width` | `Flow speed` |
     |---|---|---|---|
-    | `ThinRed` | 255, 70, 60 | 6 | 0.15 |
-    | `WideGold` | 255, 190, 60 | 1.5 | 0.15 |
-    | `FastGreen` | 80, 230, 120 | 3 | 0.8 |
+    | `ThinRed` | red, about `#FC4C3DFF` | about 6 | 0.15 |
+    | `WideGold` | gold, about `#FCC53DFF` | about 1.5 | 0.15 |
+    | `FastGreen` | green, about `#51E47BFF` | 3 | about 0.8 |
 
-14. Publish the copy. The replay used the command line, without running the game:
+14. Publish the copy, from the root of the repository. `File > Publish Game…` does the same from the editor.
 
     ```
-    dotnet casa-publish.dll <copy>/MaterialGraphSample.json <output> --no-run --engine <repository>
+    dotnet Tools/CasaEngine.Publish/bin/Debug/net9.0-windows/casa-publish.dll <copy>/MaterialGraphSample.json <output> --no-run --engine .
     ```
 
-    `File > Publish Game…` was not replayed.
+    The published game starts on `MaterialWorld`, which holds no `EnergyShield` material: it does not show your shield.
 
-Replayed by another means: steps 1 and 13 by remote commands, step 14 by the command line. The clicks, drags, keys and typed values of steps 3 to 12 were sent with the remote command `input.replay`. The menus of the Content Browser and of the menu bar do not open through it.
+Replay of 2027-01-02, on a copy of the project: steps 1 to 13 in the editor, with simulated clicks and keys (`input.replay`), and step 14 from the command line. The wires of step 6 were drawn on the maximized panel. Not replayed: `File > Publish Game…`, and running the published game.
 
 ## Editor actions
 
@@ -123,9 +124,9 @@ Not applicable: a material graph needs no code.
 
 ## Expected result
 
-![The finished graph and its shield](../images/tutorials/material-graph-shield.png)
+![The Shield graph of the sample and its shield](../images/tutorials/material-graph-shield.png)
 
-The saved graph: `Added instructions: 123`, no texture, three settings, and the shield on the sphere.
+The picture shows the `Shield` graph of the sample, which yours matches: the same nodes and wires, `Added instructions: 123`, no texture, three settings, and the shield on the sphere.
 
 ![The error of step 9](../images/tutorials/material-graph-error.png)
 
