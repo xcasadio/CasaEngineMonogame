@@ -131,7 +131,7 @@ Tailles : S petite, M moyenne, L grande.
   - Tests : les fichiers générés du dépôt sont ceux que le traducteur produit ; trois variantes pour une compilation ; captures.
   - Documentation : README de l'exemple, limite des ombres.
   - Commit : `feat(samples): add a shield and a dissolve material graph`
-  - Fait. `GraphWorld.world` : trois boucliers (un seul effet) et une dissolution ; `MaterialWorld` est inchangé. Les ombres de ces quatre matériaux sont coupées. Essayé le 2027-01-02 sur une copie de l'exemple, en édition, en Play et dans l'aperçu de matériau ; le jeu publié n'a pas été relancé.
+  - Fait. `GraphWorld.world` : trois boucliers (un seul effet) et une dissolution ; `MaterialWorld` est inchangé. Les ombres de ces quatre matériaux sont coupées. Essayé le 2027-01-02 sur une copie de l'exemple, en édition, en Play et dans l'aperçu de matériau ; Le jeu publié a été essayé le 2027-01-02 sur une copie avec `GraphWorld` en premier monde : il porte `Shield.mgfxc`, `Dissolve.mgfxc` et les deux `.matdef`, ni `.fx`, ni `.materialgraph`, ni `mgfxc` ; trois boucliers de trois couleurs pour un seul effet, dissolution trouée et visible des deux côtés (comparée à la même publication avec `two_sided` à faux) ; le bruit bouge entre deux captures ; aucun avertissement au journal ; `MaterialWorld` s'affiche toujours.
 
 **Point de livraison** : un graphe écrit en JSON, ou par un agent, fonctionne.
 
