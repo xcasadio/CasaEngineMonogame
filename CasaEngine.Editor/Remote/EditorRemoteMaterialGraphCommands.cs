@@ -40,7 +40,7 @@ internal static class EditorRemoteMaterialGraphCommands
         string graph = "\"graph\":" + GraphArgument;
 
         Add("material_graph.create",
-            "Creates <folder>/<name>.materialgraph holding the surface node only. Never overwrites a file or reuses a catalogued name.",
+            "Creates <folder>/<name>.materialgraph holding the surface node only and adds it to the asset catalog. Never overwrites a file or reuses a catalogued name.",
             "\"name\":{\"type\":\"string\"},\"folder\":{\"type\":\"string\",\"description\":\"Existing project folder, '' for the root.\"}",
             "\"name\",\"folder\"",
             readOnly: false,
@@ -48,9 +48,7 @@ internal static class EditorRemoteMaterialGraphCommands
             {
                 RequireEditable(host);
                 RemoteNewAssetFile file = EditorRemoteAssetCreation.Prepare(host.ProjectDirectory, call.GetString("folder", 260), call.GetString("name", 64), GraphType);
-                var empty = new MaterialGraph();
-                empty.Nodes.Add(new MaterialGraphNode(MaterialGraphNodeTypes.Surface, MaterialGraphNodeTypes.Surface));
-                EditorRemoteAssetCreation.WriteNew(file.FullPath, MaterialGraphJsonSerializer.Save(empty));
+                GameEditor.CreateMaterialGraphFile(file.FullPath, file.RelativeFile);
                 call.Succeed(new { graph = file.RelativeFile.Replace('\\', '/') });
             });
 

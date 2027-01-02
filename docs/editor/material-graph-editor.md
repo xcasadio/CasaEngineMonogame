@@ -16,7 +16,7 @@ An open project.
 
 ## Access
 
-- Right-click a folder in the Content Browser, then `Create Material Graph`: a `NewMaterialGraph.materialgraph` file holding only the surface node is created and opened.
+- Right-click a folder in the Content Browser, then `Create Material Graph`: a `NewMaterialGraph.materialgraph` file holding only the surface node is created, added to the asset catalogue and opened.
 - Double-click a `.materialgraph` file in the Content Browser to open it.
 
 Opening a graph that is already open activates its tab and keeps its changes. A file that cannot be read is refused with its reason in the log. A link that names a port which does not exist opens the graph read only.
@@ -106,7 +106,6 @@ Each gesture is one entry of the history of the open graph: Ctrl+Z and the Edit 
 - `Auto apply`, the shape and `Code` are not remembered between two openings.
 - A graph renamed, moved or deleted while open is not followed: its save is refused with a message. Give the file its old name and place back, then save; closing without saving loses the changes. A compilation that ends after the rename writes nothing.
 - A remote client edits a graph with the `material_graph.*` commands of [editor-remote-control.md](editor-remote-control.md); it cannot move a node, edit a comment or replace generated files changed by hand.
-- A new graph is not added to the asset catalogue; its `.fx` and `.matdef` are, at the first save that generates them. The `asset.open` remote command therefore refuses such a graph, while the `material_graph.*` commands open it.
 - The colour picker of the Inspector is confirmed with Enter: at 1600x900 its OK and Cancel buttons were not visible.
 - Not checked in the running editor: creation from the folder menu, paste, comments, `Tools > Regenerate material graphs` (the message at the opening of the project was seen). A compiler error could not be provoked from a graph: its display is covered by a test with a replaced compiler only.
 

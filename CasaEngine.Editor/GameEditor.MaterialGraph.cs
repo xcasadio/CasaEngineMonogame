@@ -11,6 +11,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.MaterialGraphs;
+using CasaEngine.Framework.Common;
 using CasaEngine.Framework.Configuration;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Docking.Controls;
@@ -390,26 +391,25 @@ public partial class GameEditor
     }
 
     private void CreateMaterialGraphInFolder(ContentItem folderItem)
+        => CreateAssetInFolder(folderItem, "material graph", TryCreateMaterialGraphInFolder);
+
+    /// <summary>
+    /// Writes a new graph, holding the surface node only, and its entry in the asset catalog. Never overwrites a file;
+    /// when the write fails, neither the entry nor the file is left.
+    /// </summary>
+    internal static void CreateMaterialGraphFile(string fullPath, string relativePath)
     {
-        if (folderItem == null || !folderItem.IsDirectory || string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
-        {
-            return;
-        }
-
-        if (TryCreateMaterialGraphInFolder(folderItem.FullPath, out string fullPath, out string errorMessage))
-        {
-            _contentBrowserPanel?.Refresh();
-            TryOpenEditorAsset(fullPath);
-            return;
-        }
-
-        _contentBrowserPanel?.Refresh();
-        Logs.WriteWarning(errorMessage);
+        var graph = new MaterialGraph();
+        graph.Nodes.Add(new MaterialGraphNode(MaterialGraphNodeTypes.Surface, MaterialGraphNodeTypes.Surface));
+        var entry = new ObjectBase { Name = Path.GetFileNameWithoutExtension(fullPath), FileName = relativePath };
+        WriteNewAssetFile(fullPath, relativePath, entry,
+            () => SafeFileWrite.Write(fullPath, Encoding.UTF8.GetBytes(MaterialGraphJsonSerializer.Save(graph))));
     }
 
-    internal static bool TryCreateMaterialGraphInFolder(string folderPath, out string fullPath, out string errorMessage)
+    internal static bool TryCreateMaterialGraphInFolder(string folderPath, out string fullPath, out string relativePath, out string errorMessage)
     {
         fullPath = string.Empty;
+        relativePath = string.Empty;
         errorMessage = null;
         if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
         {
@@ -417,16 +417,16 @@ public partial class GameEditor
             return false;
         }
 
-        var graph = new MaterialGraph();
-        graph.Nodes.Add(new MaterialGraphNode(MaterialGraphNodeTypes.Surface, MaterialGraphNodeTypes.Surface));
         try
         {
             fullPath = CreateUniqueAssetPath(folderPath, "NewMaterialGraph", Constants.FileNameExtensions.MaterialGraph);
-            SafeFileWrite.Write(fullPath, Encoding.UTF8.GetBytes(MaterialGraphJsonSerializer.Save(graph)));
+            relativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+            CreateMaterialGraphFile(fullPath, relativePath);
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception)
         {
+            Logs.WriteException(exception);
             errorMessage = exception.Message;
             return false;
         }

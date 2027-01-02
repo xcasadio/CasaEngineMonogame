@@ -6468,6 +6468,9 @@ public partial class GameEditor : Game, IObservableUpdate
     /// back; the entry goes first, so that a file that cannot be deleted leaves nothing in AssetInfos.json.
     /// </summary>
     private static void SaveNewAssetFile(string fullPath, string relativePath, ObjectBase asset, EditorAssetSaveSource saveSource)
+        => WriteNewAssetFile(fullPath, relativePath, asset, () => EditorAssetWriterService.SaveAsset(relativePath, asset, saveSource));
+
+    internal static void WriteNewAssetFile(string fullPath, string relativePath, ObjectBase asset, Action write)
     {
         EditorRemoteAssetCreation.Reserve(fullPath);
         bool addedToCatalog = false;
@@ -6480,7 +6483,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 addedToCatalog = true;
             }
 
-            EditorAssetWriterService.SaveAsset(relativePath, asset, saveSource);
+            write();
         }
         catch
         {

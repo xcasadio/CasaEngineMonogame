@@ -121,6 +121,15 @@ public sealed class EditorRemoteMaterialGraphCommandsTests : IDisposable
     }
 
     [Fact]
+    public void Create_AddsTheGraphToTheAssetCatalog()
+    {
+        Ok(Call("material_graph.create", new { name = "Graph", folder = "" }));
+
+        Assert.Equal("Graph", AssetCatalog.GetByFileName("Graph.materialgraph")?.Name);
+        Assert.Contains("Graph.materialgraph", File.ReadAllText(Path.Combine(_folder, "AssetInfos.json")));
+    }
+
+    [Fact]
     public void EachChangeIsOneEntry_ThatRemoteUndoTakesBack()
     {
         Ok(Call("material_graph.create", new { name = "Graph", folder = "" }));
@@ -171,7 +180,7 @@ public sealed class EditorRemoteMaterialGraphCommandsTests : IDisposable
         Refused("material_graph.set_value", new { graph, node = "surface", property = "surface", value = "Glass" }, "Allowed values");
         Refused("material_graph.get", new { graph = "Missing.materialgraph" }, "does not exist");
         Refused("material_graph.get", new { graph = "../Out.materialgraph" }, "inside the project");
-        Refused("material_graph.create", new { name = "Graph", folder = "" }, "already exists");
+        Refused("material_graph.create", new { name = "Graph", folder = "" }, "already has an asset named");
         _host.IsPlaySessionActive = true;
         Refused("material_graph.add_node", new { graph, type = "uv" }, "play mode");
     }
