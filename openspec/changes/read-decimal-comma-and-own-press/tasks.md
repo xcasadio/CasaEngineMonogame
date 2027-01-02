@@ -13,6 +13,7 @@ Périmètre approuvé par l'auteur le 2027-01-02. Branche créée depuis `main` 
 - [x] ✅ 9. `fix(textbox)` MGUI : un texte identique retapé sur une sélection enlève la sélection. Validation : test rouge puis vert.
 - [x] ✅ 10. `fix(editor)` : Échap dans un champ entier en cours de saisie remet la valeur d'avant. Validation : test rouge puis vert.
 - [x] ✅ 11. Essai dans l'éditeur (`input.replay`, captures `couleur-lot9-*.png`), bundle MGUI, arrêt pour relecture. Vu : matériau, clé de dégradé, clé de `.vfx`, teinte ambiante du monde ; pas d'écran de graphe avec champ de couleur sur cette branche, et aucun champ de couleur dans les préférences.
+- [x] ✅ 12. `fix(editor)` : revue du sélecteur (sortie et `project.save` avec le sélecteur ouvert, commande à distance pendant le choix, bande blanche masquée, clic dehors dans la vue 3D essayé). Validation : tests rouges puis verts.
 
 ## Points ouverts
 

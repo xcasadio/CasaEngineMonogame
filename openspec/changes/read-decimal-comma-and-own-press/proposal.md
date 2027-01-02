@@ -22,4 +22,4 @@ Sur un PC dont le séparateur décimal est la virgule, « 1,5 » tapé dans l'é
 
 ## Impact
 
-`CasaEngine.Editor`, sous-module `MGUI` (`MGUI.Core`), `CasaEngine.Tests`, `MGUI.Tests`, `docs/editor/`, ADR MGUI 0053, 0079 et 0080. API publique additive : `MGColorField.PreviewWhileEditing`, `MGColorPickerPopup.PreviewWhileEditing` (fausses par défaut, les jeux ne changent pas).
+`CasaEngine.Editor`, sous-module `MGUI` (`MGUI.Core`), `CasaEngine.Tests`, `MGUI.Tests`, `docs/editor/`, ADR MGUI 0053, 0079 et 0080. API publique additive : `MGColorField.PreviewWhileEditing`, `MGColorPickerPopup.PreviewWhileEditing` (fausses par défaut, le geste des jeux ne change pas ; leur fenêtre de sélecteur grandit à son contenu, de 220 à 230 avec alpha et texte).

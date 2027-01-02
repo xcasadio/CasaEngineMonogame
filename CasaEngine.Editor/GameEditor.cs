@@ -4512,6 +4512,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // A number field read when it is left still holds the typed text: leave it before the preferences are written.
         CommitFocusedTextBox(_desktop);
+        // The question of the exit has already kept it when something asked; an exit under automation asks nothing.
         EditorColorPicks.CommitOpen();
         _editorRuntime?.Preferences?.Flush();
         EntityDetailsPanel.SaveSharedInspectorSettings();
@@ -4534,6 +4535,8 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void CommitPendingNames()
     {
+        // A colour still being picked is a change too: its entry is made before the documents are read or written.
+        EditorColorPicks.CommitOpen();
         _entityDetailsPanel?.CommitPendingName();
         _entityAssetInspectorPanel?.CommitPendingName();
     }

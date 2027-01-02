@@ -20,6 +20,10 @@ internal static class EditorColorPicks
     {
         ArgumentNullException.ThrowIfNull(field);
         field.PreviewWhileEditing = true;
+        // The picker draws its text row as an empty white strip: the field beside it already shows the text. The field keeps
+        // its own (set first, it follows ShowTextInput otherwise).
+        field.ShowFieldTextInput = field.ShowFieldTextInput;
+        field.ShowTextInput = false;
         field.PopupOpened += OnOpened;
         field.PopupClosed += OnClosed;
         return field;

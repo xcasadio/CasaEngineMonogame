@@ -14,6 +14,8 @@ MGUI : `PreviewWhileEditing`, faux par défaut. Vrai, le champ prend la couleur 
 
 Éditeur : `EditorColorPicks` active l'option sur tous ses champs, ouvre un geste d'historique à l'ouverture et le termine à la fermeture, ou l'annule (`EditorHistoryService.CancelGesture`, sans entrée) si la valeur finale est celle du départ. Ctrl+S, Play, changement de sélection, sortie et un champ qui quitte l'écran ferment le sélecteur en gardant la couleur.
 
+Avant une commande à distance qui modifie (hors `input.replay`), le choix est validé : rien d'autre ne rejoint son geste. L'éditeur masque la ligne de texte du sélecteur, une bande blanche vide, par `ShowTextInput` ; le champ garde son texte.
+
 Écarté : des boutons OK et Annuler (le sélecteur n'en dessine aucun ; le comportement accepté n'en demande pas).
 
 ## Appui

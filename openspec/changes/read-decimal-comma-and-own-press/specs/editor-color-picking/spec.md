@@ -31,3 +31,10 @@ La fenêtre du sélecteur SHALL montrer toutes ses lignes et rester dans l'écra
 #### Scenario: Petite fenêtre
 - **WHEN** un champ est près du bas d'une fenêtre 1600x900
 - **THEN** le sélecteur est entier à l'écran
+
+### Requirement: Commande à distance pendant un choix
+Une commande à distance qui modifie, hors rejeu de saisie, SHALL garder la couleur et fermer le sélecteur avant de s'exécuter ; annuler un choix MUST NOT défaire autre chose que la couleur choisie.
+
+#### Scenario: Autre document
+- **WHEN** le sélecteur est ouvert et une commande modifie un autre document
+- **THEN** cette modification reste, quoi que l'utilisateur fasse ensuite dans le sélecteur

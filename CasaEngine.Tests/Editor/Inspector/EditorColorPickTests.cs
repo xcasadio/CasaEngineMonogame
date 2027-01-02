@@ -1,5 +1,9 @@
+using System.Reflection;
+using CasaEngine.Editor;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
+using CasaEngine.Editor.Remote;
+using CasaEngine.Remote;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
@@ -18,6 +22,8 @@ public sealed class EditorColorPickTests : IDisposable
 {
     private static readonly EditorHistoryContext Context = new(EditorHistoryContextKind.Material, "color-pick");
 
+    private static readonly EditorHistoryContext OtherContext = new(EditorHistoryContextKind.Material, "color-pick-other");
+
     private Color _value = Color.Red;
 
     public EditorColorPickTests() => EditorHistoryService.Current.Remove(Context);
@@ -26,6 +32,7 @@ public sealed class EditorColorPickTests : IDisposable
     {
         EditorColorPicks.CommitOpen();
         EditorHistoryService.Current.Remove(Context);
+        EditorHistoryService.Current.Remove(OtherContext);
     }
 
     private static EditorHistoryStack Stack => EditorHistoryService.Current.GetOrCreate(Context);
@@ -144,4 +151,83 @@ public sealed class EditorColorPickTests : IDisposable
         Assert.False(field.Popup.IsOpen);
         Assert.Equal(1, UndoCount());
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Leaving_The_Editor_With_The_Picker_Open_Keeps_The_Colour_And_Asks_To_Save(bool chooses)
+    {
+        var (_, field) = Create();
+        using var editor = new UninitializedGameEditor();
+        var asked = false;
+        editor.Set("_modifiedScreensExitCoordinator", new ModifiedScreensExitCoordinator(
+            () =>
+            {
+                // What GameEditor.GetModifiedDocumentTitles does before it looks at the documents.
+                editor.Call("CommitPendingNames");
+                return Stack.CanUndo ? ["Material: color-pick"] : [];
+            },
+            () => false, _ => { }, (_, _) => asked = true, () => true, () => { }));
+
+        field.OpenPopup();
+        if (chooses)
+        {
+            Choose(field, Color.Lime);
+        }
+
+        var args = (ExitingEventArgs)Activator.CreateInstance(typeof(ExitingEventArgs),
+            BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, null, null);
+        editor.Call("OnExiting", this, args);
+
+        Assert.Equal(chooses, asked);
+        Assert.Equal(chooses, args.Cancel);
+        Assert.Equal(chooses ? Color.Lime : Color.Red, _value);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Remote_Change_Made_During_A_Pick_Stays_When_The_Pick_Is_Dropped(bool chooses)
+    {
+        var (_, field) = Create();
+        int other = 1;
+
+        field.OpenPopup();
+        if (chooses)
+        {
+            Choose(field, Color.Lime);
+        }
+
+        new EditorPointerGestureGuard().Before(new RemoteCommand("material.set_property", "test", RemoteCommand.EmptyObjectSchema, readOnly: false, destructive: true, _ => { }));
+        EditorHistoryService.Current.Execute(OtherContext, new EditorDelegateCommand("Remote", () => other = 2, () => other = 1));
+        field.Popup.CancelAndClose();
+
+        Assert.Equal(2, other);
+        Assert.Equal(chooses ? Color.Lime : Color.Red, _value);
+    }
+
+    [Theory]
+    [InlineData("editor.status", true)]
+    [InlineData("input.replay", false)]
+    public void A_Command_That_Changes_Nothing_Of_The_Project_Leaves_The_Picker_Open(string name, bool readOnly)
+    {
+        var (_, field) = Create();
+
+        field.OpenPopup();
+        new EditorPointerGestureGuard().Before(new RemoteCommand(name, "test", RemoteCommand.EmptyObjectSchema, readOnly, destructive: false, _ => { }));
+
+        Assert.True(field.Popup.IsOpen);
+    }
+
+    [Fact]
+    public void The_Picker_Of_The_Editor_Has_No_Empty_Text_Strip_And_The_Field_Keeps_Its_Text()
+    {
+        var (_, field) = Create();
+
+        field.OpenPopup();
+
+        Assert.False(field.Popup.Picker.ShowTextInput);
+        Assert.True(field.ShowFieldTextInput);
+    }
 }
+
