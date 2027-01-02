@@ -45,7 +45,7 @@ Pour un type de projet, une clé inconnue ou une valeur du mauvais type SHALL ê
 
 ### Requirement: Mode de surface
 
-Quand le `.matdef` donne `surface` ou `two_sided`, ils SHALL fixer la file, le mélange, la profondeur et les faces de tous ses matériaux. Sinon les états du `.material` SHALL s'appliquer.
+Quand le `.matdef` donne `surface`, il SHALL fixer la file, le mélange et la profondeur de tous ses matériaux ; quand il donne `two_sided`, il SHALL fixer leurs faces. Un état que le `.matdef` ne fixe pas SHALL venir du `.material`.
 
 #### Scenario: Passage en Masked
 

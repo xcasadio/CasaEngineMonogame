@@ -171,7 +171,7 @@ Un matériau de type projet projette l'ombre pleine de son modèle, et s'inscrit
 
 ### D15. Commande à distance
 
-- `material.create` accepte l'identifiant ou le fichier d'un `.matdef` comme `definition`. `material.get` et `material.set_property` marchent sans changement. `material.set_render_states` refuse la file, le mélange, la profondeur et les faces quand le `.matdef` a un `surface`, et dit où les changer.
+- `material.create` accepte l'identifiant ou le fichier d'un `.matdef` comme `definition`. `material.get` et `material.set_property` marchent sans changement. `material.set_render_states` refuse la file, le mélange et la profondeur quand le `.matdef` a un `surface`, les faces quand il a un `two_sided`, et dit où les changer.
 - Nouvelles commandes : `material_graph.create`, `.get`, `.add_node`, `.remove_node`, `.connect`, `.disconnect`, `.set_value`, `.apply`, `.save`. `.get` rend aussi erreurs et coût. Chaque modification est une entrée d'annulation.
 
 ## Risks / Trade-offs

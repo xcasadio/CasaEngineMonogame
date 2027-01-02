@@ -223,7 +223,7 @@ internal static class EditorRemoteMaterialCommands
         }
 
         bool surfaceRefused = project.Surface != null && (requested.BlendState != null || requested.DepthStencilState != null);
-        bool facesRefused = (project.Surface != null || project.TwoSided != null) && requested.RasterizerState != null;
+        bool facesRefused = project.TwoSided != null && requested.RasterizerState != null;
         if (surfaceRefused || facesRefused)
         {
             throw new RemoteArgumentException(
