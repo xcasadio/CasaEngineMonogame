@@ -7,6 +7,8 @@ using CasaEngine.Framework.Materials.Compilation;
 using CasaEngine.Framework.Materials.Definitions;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Materials.Serialization;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Application;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -358,6 +360,33 @@ public sealed class ProjectMaterialDefinitionTests : IDisposable
         var exception = Assert.Throws<InvalidDataException>(() => MaterialDefinitionRegistry.GetRequiredById(DefinitionId.ToString()));
 
         Assert.Contains($"'{field}'", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(20f)]
+    [InlineData(float.NaN)]
+    public void AWarningAboutTheValueOfAnObject_NamesItsEntityAndComponent_ForEachObject(float given)
+    {
+        Publish(Shield);
+        var material = LoadMaterial("""{ "power": 4 }""");
+        var instance = new MaterialInstanceData();
+        instance.SetPropertyOverride("power", MaterialValue.FromFloat(given));
+        using var warnings = new Warnings();
+
+        foreach (string name in new[] { "Left shield", "Right shield" })
+        {
+            var entity = new Entity { Name = name };
+            var component = new StaticModelComponent();
+            entity.AddComponent(component);
+            MaterialInstancePropertyBlockMapper.Create(material, instance, null, component);
+            MaterialInstancePropertyBlockMapper.Create(material, instance, null, component);
+        }
+
+        var said = warnings.Of("power").ToArray();
+        Assert.Equal(2, said.Length);
+        Assert.Contains("'Left shield'", said[0]);
+        Assert.Contains("StaticModelComponent", said[0]);
+        Assert.Contains("'Right shield'", said[1]);
     }
 
     [Fact]

@@ -143,6 +143,7 @@ Tailles : S petite, M moyenne, L grande.
   - Commit : `fix(materials): clamp an out of bounds value instead of ignoring it`
   - Relecture du 2027-01-02, défaut 1 : des bornes resserrées pendant que le matériau ouvert a des modifications effaçaient la valeur. Elle est maintenant ramenée à la borne (test rouge, puis vert).
   - Relecture du 2027-01-02, défaut 2 : NaN et les infinis passaient les bornes. Une valeur de matériau, d'objet ou donnée par code est ignorée avec un avertissement ; un `.matdef` qui en porte un dans `default`, `min` ou `max` est refusé comme les autres erreurs du fichier (9 tests rouges, puis verts).
+  - Relecture du 2027-01-02, défaut 3 : l'avertissement d'une valeur par objet nomme maintenant le composant et son entité, une fois par composant (2 tests rouges, puis verts).
 - [x] ✅ 3.0 (M) MGUI, avant l'écran des nœuds (O1) : garder dans l'élément la forme intérieure et la découpe arrondie, ne rien calculer pour un pinceau nul, dessiner le bord de `MGRectangle` sans créer de pinceau, borner le cache global de `MGBoxGeometryBuilder`.
   - D'abord mesurer que le cache grossit quand la vue se déplace. Rendu identique au pixel près. Puis remesurer 30 et 60 nœuds en Release : 0 octet au repos, 2 ms et 4 ms ; seuil manqué : arrêt et chiffres.
   - Tests : MGUI ; cache borné, 0 octet, mêmes pixels.
@@ -238,5 +239,7 @@ Relecture des corrections : le `.materialgraph` est écrit même quand la géné
 
 ## Workflow follow-up
 
+- Relecture du lot 8, à faire plus tard dans une tâche MGUI à part, avec comparaison de pixels : arrondir l'en-tête d'un nœud et se passer du stencil (environ 35 % de temps en moins à la mesure).
+- Le plafond de 4096 formes du cache de dessin de MGUI est global (ADR MGUI 0076) : une image qui en demanderait plus viderait le cache en boucle. Un graphe de 60 nœuds en demande 125.
 - Après 4.1, l'auteur essaie et juge. S'il continue, ordre conseillé : ombres (4), éclairage (5), nœud de code (6), modèles animés (7), particules ; un changement chacun.
 - Archivage après son accord.
