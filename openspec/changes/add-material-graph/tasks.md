@@ -141,6 +141,7 @@ Tailles : S petite, M moyenne, L grande.
   - Tests : matériau, valeur par objet, bornes resserrées après la lecture ; un avertissement par matériau et par réglage. Seuls les réglages `Float` ont des bornes.
   - Documentation : `material-definitions.md`.
   - Commit : `fix(materials): clamp an out of bounds value instead of ignoring it`
+  - Relecture du 2027-01-02, défaut 1 : des bornes resserrées pendant que le matériau ouvert a des modifications effaçaient la valeur. Elle est maintenant ramenée à la borne (test rouge, puis vert).
 - [x] ✅ 3.0 (M) MGUI, avant l'écran des nœuds (O1) : garder dans l'élément la forme intérieure et la découpe arrondie, ne rien calculer pour un pinceau nul, dessiner le bord de `MGRectangle` sans créer de pinceau, borner le cache global de `MGBoxGeometryBuilder`.
   - D'abord mesurer que le cache grossit quand la vue se déplace. Rendu identique au pixel près. Puis remesurer 30 et 60 nœuds en Release : 0 octet au repos, 2 ms et 4 ms ; seuil manqué : arrêt et chiffres.
   - Tests : MGUI ; cache borné, 0 octet, mêmes pixels.

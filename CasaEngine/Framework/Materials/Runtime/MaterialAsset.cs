@@ -281,13 +281,38 @@ public sealed class MaterialAsset : ObjectBase
         }
 
         List<string> keysToRemove = null;
+        List<KeyValuePair<string, MaterialValue>> clamped = null;
         foreach (var pair in _propertyValues)
         {
+            // The bounds of a project type bring a number to them, as when the material is read: it is not lost.
+            if (definition.Project != null
+                && definition.TryGetProperty(pair.Key, out var bounded)
+                && bounded.ValueType == MaterialPropertyType.Float
+                && pair.Value.TryGetFloat(out float number))
+            {
+                float kept = MaterialValueBounds.Clamp(bounded, number, Id, Name, fromObject: false);
+                if (kept != number)
+                {
+                    clamped ??= new List<KeyValuePair<string, MaterialValue>>();
+                    clamped.Add(new KeyValuePair<string, MaterialValue>(pair.Key, MaterialValue.FromFloat(kept)));
+                }
+
+                continue;
+            }
+
             if (!definition.TryGetProperty(pair.Key, out var propertyDefinition)
                 || !propertyDefinition.IsValueCompatible(pair.Value, out _))
             {
                 keysToRemove ??= new List<string>();
                 keysToRemove.Add(pair.Key);
+            }
+        }
+
+        if (clamped != null)
+        {
+            for (int i = 0; i < clamped.Count; i++)
+            {
+                _propertyValues[clamped[i].Key] = clamped[i].Value;
             }
         }
 
