@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "name": "Dissolve",
+  "shader_asset_id": "3a7e0031-9d24-4c61-b0a5-6e2f1c8a4b10",
+  "surface": "Masked",
+  "two_sided": true,
+  "parameters": [
+    {
+      "key": "amount",
+      "name": "Dissolved",
+      "type": "Float",
+      "shader_parameter": "P_amount",
+      "default": 0.4,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "key": "base",
+      "name": "Base texture",
+      "type": "Texture",
+      "shader_parameter": "P_base"
+    },
+    {
+      "key": "edge",
+      "name": "Edge color",
+      "type": "Color",
+      "shader_parameter": "P_edge",
+      "default": {
+        "r": 255,
+        "g": 140,
+        "b": 40,
+        "a": 255
+      }
+    }
+  ]
+}

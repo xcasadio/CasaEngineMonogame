@@ -189,6 +189,8 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         return _materialPreview?.GetAutomationStateSnapshot() ?? Array.Empty<string>();
     }
 
+    public void Update(GameTime gameTime) => _materialPreview?.Update(gameTime);
+
     public World GetOrCreatePreviewWorld()
     {
         return _materialPreview?.GetOrCreatePreviewWorld();
@@ -203,6 +205,27 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
 
     /// <summary>Applies the text being typed in the inspector, which makes it an unsaved change.</summary>
     internal void CommitPendingEdit() => _inspector?.CommitPendingEdit();
+
+    /// <summary>
+    /// The type of the loaded material was read again while the panel holds unsaved changes: the values the new type does not
+    /// take are dropped, and the rows are built again.
+    /// </summary>
+    /// <returns>True when a value was dropped.</returns>
+    internal bool ApplyDefinitionChange()
+    {
+        if (_materialAsset == null)
+        {
+            return false;
+        }
+
+        // Setting the type again drops the values it does not take.
+        int valueCount = _materialAsset.PropertyValues.Count;
+        _materialAsset.DefinitionId = _materialAsset.DefinitionId;
+
+        RefreshInspector();
+        _materialPreview?.RefreshMaterialAsset();
+        return _materialAsset.PropertyValues.Count != valueCount;
+    }
 
     public bool ReloadFromDisk()
     {
@@ -539,6 +562,7 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
     private string BuildSourceText(MaterialDefinition definition)
     {
         string sourceText = $"Definition: {FTTokenizer.EscapeMarkdown(definition.DisplayName)}";
+        sourceText += DescribeFixedStates(definition);
         if (_materialAsset == null || _materialAsset.ParentMaterialAssetId == Guid.Empty)
         {
             return sourceText;
@@ -551,6 +575,29 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         }
 
         return sourceText + $" | Parent: {FTTokenizer.EscapeMarkdown(parentMaterial.Name)}";
+    }
+
+    // The states the type file fixes for all its materials: shown here, changed in the file.
+    private static string DescribeFixedStates(MaterialDefinition definition)
+    {
+        var project = definition.Project;
+        if (project?.Surface == null && project?.TwoSided == null)
+        {
+            return string.Empty;
+        }
+
+        var states = new List<string>(2);
+        if (project.Surface != null)
+        {
+            states.Add($"surface {project.Surface}");
+        }
+
+        if (project.TwoSided != null)
+        {
+            states.Add(project.TwoSided.Value ? "two-sided" : "one-sided");
+        }
+
+        return $" | Set by the type: {string.Join(", ", states)}";
     }
 
     private PropertyDisplayState ResolvePropertyState(MaterialPropertyDefinition propertyDefinition)

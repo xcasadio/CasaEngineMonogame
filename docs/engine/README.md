@@ -6,7 +6,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [overview.md](overview.md) — Implemented. First page for a game maker: what the repository holds, prerequisites, build and test commands, how to start the demos, a sample project and the editor, and a map from each system to its engine guide, editor guide and tutorial.
 - [core-concepts.md](core-concepts.md) — Implemented. Entry point to the engine guides: project, world, entity, component, asset and the update and draw loop, each with its type, birth, death, registration and the guide that details it.
-- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 77 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
+- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 77 demos of CasaEngine.Demos and the 28 folders of Projects/, how to start each, and the guide that explains what it shows.
 
 ## Animation
 
@@ -54,6 +54,8 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [environment-and-sky.md](environment-and-sky.md) — Implemented. The environment block of a world: background, sky cubes (cubemap, panorama, procedural, physical atmosphere), ambient and specular light, IBL, reflection probes, the gradient sky pipeline and the lens flare placed in the system.
 - [render-pipeline.md](render-pipeline.md) — Implemented. What the 3D render pipeline draws for a view and in which order: passes, draw order, lights, shadow and colour settings, statistics, limits from the review.
 - [models.md](models.md) — Implemented. Entry point of the 3D model system: the `.staticModel` asset and `StaticModelComponent` (generated sub-mesh hierarchy, material slots and overrides), the `.model` asset and `SkinnedMeshComponent`, glTF reading, skinning modes, the two mesh renderers, JSON keys, limits.
+- [material-graphs.md](material-graphs.md) — Partial. The `.materialgraph` file: nodes, wires, writing and refusals.
+- [material-definitions.md](material-definitions.md) — Partial. Material types declared by a project in a `.matdef` file: format, refusals, loading, values kept when the type changes (ADR-0658).
 - [materials-and-shaders.md](materials-and-shaders.md) — Implemented. Entry point of the material and shader system: definitions, the `.material` asset, queues and states, shader and technique selection, overrides, project effects, hot reload, limits.
 
 ## 2D rendering, cameras, sprites, screen effects, layers

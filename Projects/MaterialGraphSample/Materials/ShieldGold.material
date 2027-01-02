@@ -1,0 +1,24 @@
+{
+  "id": "3a7e0025-9d24-4c61-b0a5-6e2f1c8a4b10",
+  "name": "ShieldGold",
+  "definition_id": "3a7e0022-9d24-4c61-b0a5-6e2f1c8a4b10",
+  "shader_asset_id": "00000000-0000-0000-0000-000000000000",
+  "is_transparent": false,
+  "queue": "Opaque",
+  "cast_shadows": false,
+  "receive_shadows": false,
+  "blend_state": "Opaque",
+  "depth_stencil_state": "Default",
+  "rasterizer_state": "CullCounterClockwise",
+  "sampler_state": "AnisotropicClamp",
+  "properties": {
+    "color": {
+      "r": 255,
+      "g": 196,
+      "b": 64,
+      "a": 255
+    },
+    "power": 5,
+    "speed": 0.6
+  }
+}

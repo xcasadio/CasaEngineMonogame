@@ -11,8 +11,20 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CasaEngine.Processes\CasaEngine.Processes.csproj" />
+    <ProjectReference Include="..\CasaEngine.Shaders\CasaEngine.Shaders.csproj" />
     <ProjectReference Include="..\CasaEngine\CasaEngine.csproj" />
     <ProjectReference Include="..\MGUI\MGUI.Core\MGUI.Core.csproj" />
     <ProjectReference Include="..\MGUI\MGUI.Shared\MGUI.Shared.csproj" />
+  </ItemGroup>
+  <!-- The surface template of material graphs and the includes it copies in, from the folder of the engine shaders (ADR-0659). -->
+  <ItemGroup>
+    <EmbeddedResource Include="MaterialGraphs\Templates\UnlitStaticMesh.fxtemplate" LogicalName="CasaEngine.MaterialGraphs.UnlitStaticMesh.fxtemplate" />
+    <EmbeddedResource Include="..\CasaEngine\Content\Shaders\Macros.fxh" Link="MaterialGraphs\Templates\Macros.fxh" LogicalName="CasaEngine.MaterialGraphs.Macros.fxh" />
+    <EmbeddedResource Include="..\CasaEngine\Content\Shaders\ColorPipeline.fxh" Link="MaterialGraphs\Templates\ColorPipeline.fxh" LogicalName="CasaEngine.MaterialGraphs.ColorPipeline.fxh" />
+    <EmbeddedResource Include="..\CasaEngine\Content\Shaders\Fog.fxh" Link="MaterialGraphs\Templates\Fog.fxh" LogicalName="CasaEngine.MaterialGraphs.Fog.fxh" />
+    <EmbeddedResource Include="..\CasaEngine\Content\Shaders\DepthWarp.fxh" Link="MaterialGraphs\Templates\DepthWarp.fxh" LogicalName="CasaEngine.MaterialGraphs.DepthWarp.fxh" />
+    <EmbeddedResource Include="..\CasaEngine\Content\Shaders\CameraOcclusionDither.fxh" Link="MaterialGraphs\Templates\CameraOcclusionDither.fxh" LogicalName="CasaEngine.MaterialGraphs.CameraOcclusionDither.fxh" />
+    <EmbeddedResource Include="..\CasaEngine\Content\Shaders\GroupTint.fxh" Link="MaterialGraphs\Templates\GroupTint.fxh" LogicalName="CasaEngine.MaterialGraphs.GroupTint.fxh" />
+    <EmbeddedResource Include="..\CasaEngine\Content\Shaders\UvTransform.fxh" Link="MaterialGraphs\Templates\UvTransform.fxh" LogicalName="CasaEngine.MaterialGraphs.UvTransform.fxh" />
   </ItemGroup>
 </Project>

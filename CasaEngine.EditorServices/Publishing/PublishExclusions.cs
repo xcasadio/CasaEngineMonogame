@@ -17,11 +17,11 @@ internal sealed class PublishExclusions
 
     private static readonly HashSet<string> ToolFolders = new(StringComparer.OrdinalIgnoreCase) { ".git", ".vs", ".casaeditor" };
 
-    // Sources of effects, scripts, Tiled and Yarn, then tooling. No loader of the runtime reads one of them but .fx, and a
+    // Sources of effects, material graphs, scripts, Tiled and Yarn, then tooling. No loader of the runtime reads one of them but .fx, and a
     // published game gets that one compiled.
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        EffectSourceExtension, ".fxh", ".cs", ".csproj", ".props", ".targets", ".sln", ".tmj", ".tsx", ".yarn",
+        EffectSourceExtension, Constants.FileNameExtensions.MaterialGraph, ".fxh", ".cs", ".csproj", ".props", ".targets", ".sln", ".tmj", ".tsx", ".yarn",
         ".pdb", ".md", ".ps1", ".sh", ".py",
     };
 
@@ -40,7 +40,7 @@ internal sealed class PublishExclusions
         Constants.FileNameExtensions.TileMap, Constants.FileNameExtensions.TileSet, Constants.FileNameExtensions.UIScreen,
         Constants.FileNameExtensions.Model, Constants.FileNameExtensions.StaticModel, Constants.FileNameExtensions.Skeleton,
         Constants.FileNameExtensions.SkeletonAnimation, Constants.FileNameExtensions.RetargetProfile,
-        Constants.FileNameExtensions.Material, Constants.FileNameExtensions.Environment, Constants.FileNameExtensions.Shader,
+        Constants.FileNameExtensions.Material, Constants.FileNameExtensions.MaterialDefinition, Constants.FileNameExtensions.Environment, Constants.FileNameExtensions.Shader,
         Constants.FileNameExtensions.Particle, Constants.FileNameExtensions.VisualEffect, Constants.FileNameExtensions.Cutscene,
         Constants.FileNameExtensions.Dialogue, Constants.FileNameExtensions.Sound, Constants.FileNameExtensions.AudioMixer,
         Constants.FileNameExtensions.MdecVideo, Constants.FileNameExtensions.CameraTrack,

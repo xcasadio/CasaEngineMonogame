@@ -178,6 +178,68 @@ public sealed class EditorRemoteMaterialCommandsTests : IDisposable
     }
 
     [Fact]
+    public void AMaterialOfAProjectType_IsCreatedFromItsFile_AndTheStatesOfTheTypeAreRefused()
+    {
+        Guid definitionId = Catalog("Materials/Shield.matdef");
+        File.WriteAllText(Path.Combine(_host.ProjectDirectory!, "Materials", "Shield.matdef"), """
+            { "version": 1, "name": "Shield", "shader_asset_id": "6f3a1c52-0d7e-4e1a-9a10-2b6a5c1d9e02", "surface": "Transparent" }
+            """);
+        MaterialDefinitionRegistry.ForgetProjectDefinitions();
+        string name = "RemoteShield" + Guid.NewGuid().ToString("N")[..8];
+
+        JsonElement result = Ok(Call("material.create", new { name, folder = "Materials", definition = "Materials/Shield.matdef" }));
+
+        Guid materialId = result.GetProperty("asset_id").GetGuid();
+        _catalogEntries.Add(materialId);
+        string text = File.ReadAllText(Path.Combine(_host.ProjectDirectory!, "Materials", name + ".material"));
+        Assert.Contains($"\"definition_id\": \"{definitionId}\"", text);
+        Assert.Contains("\"cast_shadows\": false", text);
+
+        _host.MaterialRenderStates = new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "CullCounterClockwise", "AnisotropicClamp", 0f, 0f);
+        foreach (object refused in new object[]
+        {
+            new { asset = materialId.ToString(), blend_state = "Additive" },
+            new { asset = materialId.ToString(), depth_stencil_state = "Default" },
+        })
+        {
+            RemoteResponse response = Call("material.set_render_states", refused);
+            Assert.Equal(RemoteErrorCodes.InvalidParams, response.Error!.Code);
+            Assert.Contains(".matdef", response.Error.Message);
+        }
+
+        Assert.Empty(_host.MaterialRenderStateSets);
+
+        Ok(Call("material.set_render_states", new { asset = materialId.ToString(), sampler_state = "PointClamp" }));
+        Assert.Single(_host.MaterialRenderStateSets);
+
+        // Without "two_sided" in the type, the draw takes the faces of the material: they can be set.
+        Ok(Call("material.set_render_states", new { asset = materialId.ToString(), rasterizer_state = "CullNone" }));
+        Assert.Equal(2, _host.MaterialRenderStateSets.Count);
+    }
+
+    [Fact]
+    public void AMaterialOfAProjectTypeThatFixesTheFaces_RefusesTheRasterizerOnly()
+    {
+        Catalog("Materials/Sided.matdef");
+        File.WriteAllText(Path.Combine(_host.ProjectDirectory!, "Materials", "Sided.matdef"), """
+            { "version": 1, "name": "Sided", "shader_asset_id": "6f3a1c52-0d7e-4e1a-9a10-2b6a5c1d9e02", "two_sided": true }
+            """);
+        MaterialDefinitionRegistry.ForgetProjectDefinitions();
+        string name = "RemoteSided" + Guid.NewGuid().ToString("N")[..8];
+        JsonElement result = Ok(Call("material.create", new { name, folder = "Materials", definition = "Materials/Sided.matdef" }));
+        Guid materialId = result.GetProperty("asset_id").GetGuid();
+        _catalogEntries.Add(materialId);
+        _host.MaterialRenderStates = new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "CullCounterClockwise", "AnisotropicClamp", 0f, 0f);
+
+        RemoteResponse response = Call("material.set_render_states", new { asset = materialId.ToString(), rasterizer_state = "CullNone" });
+
+        Assert.Equal(RemoteErrorCodes.InvalidParams, response.Error!.Code);
+        Assert.Contains(".matdef", response.Error.Message);
+        Ok(Call("material.set_render_states", new { asset = materialId.ToString(), blend_state = "Additive" }));
+        Assert.Single(_host.MaterialRenderStateSets);
+    }
+
+    [Fact]
     public void Validate_BoundsEveryValueType()
     {
         var number = new MaterialPropertyDefinition("cutoff", "Cutoff", MaterialPropertyType.Float, MaterialPropertyGroup.Surface, minValue: 0f, maxValue: 1f);

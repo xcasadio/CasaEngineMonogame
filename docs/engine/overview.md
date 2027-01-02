@@ -85,7 +85,7 @@ The application opens on its main screen: a tree of themes and demos on the left
 
 ## Run a sample project
 
-The launcher takes the path of a project file as its first argument and runs that project (`CasaEngine.Launcher/Program.cs`: `var projectFileName = args[0];`). Fifteen of the seventeen sample READMEs give this command, from the repository root (the READMEs of `SkinnedAnimationSample` and `SourceEffectSample` do not; `EmptyProject` and `RPGDemo` have no README). For `Projects/PerspectiveCameraSample`:
+The launcher takes the path of a project file as its first argument and runs that project (`CasaEngine.Launcher/Program.cs`: `var projectFileName = args[0];`). Seventeen of the twenty-one sample READMEs give this command, from the repository root (the READMEs of `MaterialGraphSample`, `SkinnedAnimationSample`, `SourceEffectSample` and `SplineEditingSample` do not; `EmptyProject` and `RPGDemo` have no README). For `Projects/PerspectiveCameraSample`:
 
 ```text
 dotnet run --project CasaEngine.Launcher -- Projects/PerspectiveCameraSample/PerspectiveCameraSample.json

@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using Newtonsoft.Json.Linq;
 
@@ -48,6 +49,13 @@ public static class MaterialAssetJsonSerializer
         var definition = materialAsset.GetRequiredDefinition();
         foreach (var propertyNode in propertiesNode.Properties())
         {
+            // A project type changes as its file does: a value it no longer takes must not make the material unreadable.
+            if (definition.Project != null)
+            {
+                LoadProjectValue(materialAsset, definition, propertyNode);
+                continue;
+            }
+
             if (!definition.TryGetPropertyBySerializedName(propertyNode.Name, out var propertyDefinition))
             {
                 throw new KeyNotFoundException(
@@ -56,6 +64,27 @@ public static class MaterialAssetJsonSerializer
 
             var value = MaterialValueJsonSerializer.Load(propertyDefinition.ValueType, propertyNode.Value);
             materialAsset.SetPropertyValue(propertyDefinition.Key, value);
+        }
+    }
+
+    private static void LoadProjectValue(MaterialAsset materialAsset, MaterialDefinition definition, JProperty propertyNode)
+    {
+        string reason;
+        if (!definition.TryGetPropertyBySerializedName(propertyNode.Name, out var propertyDefinition))
+        {
+            reason = "the type has no such parameter";
+        }
+        else if (MaterialValueJsonSerializer.TryLoad(propertyDefinition.ValueType, propertyNode.Value, out var value, out reason)
+                 && propertyDefinition.IsValueCompatible(value, out reason))
+        {
+            materialAsset.SetPropertyValue(propertyDefinition.Key, value);
+            return;
+        }
+
+        if (MaterialDefinitionRegistry.ShouldWarnIgnoredValue(materialAsset.Id, propertyNode.Name))
+        {
+            Logs.WriteWarning(
+                $"Material '{materialAsset.Name}' ({materialAsset.Id}): the value of '{propertyNode.Name}' is ignored, the default applies ({reason}).");
         }
     }
 }

@@ -1,7 +1,7 @@
 # Materials and shaders architecture
 
 > **Status:** Implemented
-> **Verified against:** `b254d97dd`; the unlit ids of the skinned effect against `d7474c7ac` with the change of ADR-0607; the failed shader loads against `12d8f9b69` with the change that remembers them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the allocations of the variant lookup against `b8e45e99e` with the change that removes them; the retry of a repaired or added shader against `54022f395` with the change that makes it; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change; the live reload of a recompiled project effect against `ed0d5c36c` with the change that makes it (not seen in the running editor); the removal of instanced rendering against `f98e3e462` + this change; the reload of the cached models, the view worlds and the sleeping worlds against `de27566ca` + the change that adds it (tests, not tried in the editor)
+> **Verified against:** `b254d97dd`; the unlit ids of the skinned effect against `d7474c7ac` with the change of ADR-0607; the failed shader loads against `12d8f9b69` with the change that remembers them; the platform and the ownership of the built-in shader reload against `25a917204` with the change that fixes them (not seen in the running editor); the allocations of the variant lookup against `b8e45e99e` with the change that removes them; the retry of a repaired or added shader against `54022f395` with the change that makes it; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change; the live reload of a recompiled project effect against `ed0d5c36c` with the change that makes it (not seen in the running editor); the material graph translation against `2aeb0df4d` with the change that adds it, and its save against `794dcc43b` with the change that adds it; the removal of instanced rendering against `f98e3e462` + this change; the reload of the cached models, the view worlds and the sleeping worlds against `de27566ca` + the change that adds it (tests, not tried in the editor)
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `.material` file becomes a drawn surface: definitions and assets, the compiler, the caches, the choice of effect and technique, the per-instance block, the hot reload paths and the project effect cache. Lists who owns what, the order of a draw and the defects of the code as it stands.
 > **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Rendering/Draw/RenderPass.cs`, `CasaEngine/Framework/Assets/Loaders/`, `CasaEngine.Shaders/`, `CasaEngine.Editor/Runtime/`
@@ -100,9 +100,9 @@ For one `RenderItem` of a static mesh, in `RenderPass.DrawItem`:
 4. If the material asks for it (`RequiresMaterialTechniqueSelection`), `SelectTechnique` on the wrapper.
 5. `ShaderBindCache.BindGlobals`: camera, lights, shadows, environment.
 6. `Material.Bind`.
-7. `ReceiveShadows`.
+7. `MaterialTime` (the scaled time of the world of the item) and `ReceiveShadows`.
 8. `PropertyOverrides.Apply` (the `MaterialPropertyBlock`).
-9. For each pass of the technique, `DrawIndexedPrimitives`.
+9. For each pass of the technique, `DrawIndexedPrimitives`. For a material with its own effect (`ShaderAssetId` set), `RenderStateCache` keeps the sampling of the sixteen slots before and puts it back after, so that a `sampler_state` of that effect does not stay for the next draw.
 
 The skinned mesh renderer has its own order (`SkinnedMeshRendererComponent`, the method that draws one mesh):
 
@@ -223,6 +223,14 @@ There is no event bus in this system. Notifications are direct calls: `GameEdito
 - Compile errors of an effect throw `InvalidOperationException("Compile shader ...")` and are reported by the editor service. The temporary file of the compile is deleted only on the normal path, stdout and stderr are decoded as ASCII (a non-ASCII path in a `Dependency:` line is corrupted), and `ProjectEffectCache.Compile` catches only `InvalidOperationException` (D11).
 - `EffectLoader` fails with `InvalidOperationException` when the derived file is absent or stale; the runtime does not try to compile.
 
+## Project material types
+
+A `.matdef` file declares a type without code (ADR-0658, [material-definitions.md](../engine/material-definitions.md)). `MaterialDefinitionRegistry` reads it on demand into a `MaterialDefinition` whose `Project` is set; these types are not indexed by runtime class and are cleared with the asset catalog. The compiler builds a `ParameterMaterial` for all of them, without a registered factory, and the override mapper writes their non-texture values generically. Their surface mode wins in `MaterialRenderStateResolver`. Their values are tolerant at load (ignored with a warning) where built-in types stay strict.
+
+## Material graphs
+
+The translation of a `.materialgraph` file is editor code (`CasaEngine.EditorServices/MaterialGraphs/`, ADR-0659): the runtime sees only its results, a `.fx` and a `.matdef` file. `MaterialGraphValidation` orders the nodes that reach the surface, `MaterialGraphTranslator` writes one variable per node, and `MaterialSurfaceTemplate` puts that code in `UnlitStaticMesh.fxtemplate`. `MaterialGraphBuild` compiles the result (`CasaEngine.EditorServices` references `CasaEngine.Shaders` for that) and `MaterialGraphFiles` writes the three files. Two graphs must never write the same generated files: the Content Browser clears the ids of a copied graph, and `MaterialGraphFiles` refuses the ids another graph of the project names. Raise `MaterialSurfaceTemplate.Version` when a change of the template should regenerate the effects of projects. Keep the output deterministic (order by id, invariant culture, `\n`), copy no free text of a graph outside a comment, and keep the lines of each node under their `[nK]` marker: `NodeAtLine` reads them back. The expected output is in `CasaEngine.Tests/EditorServices/MaterialGraphs/Golden/`. The file format and the nodes: [material-graphs.md](../engine/material-graphs.md).
+
 ## Extension points
 
 - A new material type: a `MaterialDefinition`, a subclass of `MaterialBase`, a factory and, if per-instance values are wanted, an override mapper, registered together by `MaterialDefinitionRegistry.Register`. The compiler needs a runtime factory for the id or it throws.
@@ -234,7 +242,7 @@ There is no event bus in this system. Notifications are direct calls: `GameEdito
 
 - `RenderPass.DrawItem`, `RenderShaderSelector.Resolve` and `ShaderVariantLibrary.Get` run per draw item: no allocation, no formatted string, no new delegate. The current code breaks that rule (D1); a change must not add to it.
 - `RenderFeatureResolver` reads the vertex declaration per draw for a mesh whose flag is false (D15).
-- `RenderStateCache` sets one sampler state (slot 0); materials needing another sampler on another slot do it in their `Bind`.
+- `RenderStateCache` sets one sampler state (slot 0); materials needing another sampler on another slot do it in their `Bind`. Around the draw of a material with its own effect it saves and restores sixteen slots, in a preallocated array.
 - Compile and texture acquisition happen once per asset id, on first use; moving them off the draw path is the reason for `MaterialCache`.
 - `LitPbr.fx` uses 15 sampler slots (t0 to t14).
 - Not measured: cost of a draw item, cost of the variant resolution.

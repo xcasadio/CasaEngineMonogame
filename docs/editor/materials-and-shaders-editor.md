@@ -1,7 +1,7 @@
 # Materials editor
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`; the texture holds of the material preview against `0db646e96` with the change that releases them; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change; the reload of the cached models, the view worlds and the sleeping worlds against `de27566ca` + the change that adds it (tests, not tried in the editor)
+> **Verified against:** `de39d5746`; the texture holds of the material preview against `0db646e96` with the change that releases them; the reports of a missing reference and of an unreadable material (D4) against `c1abd55e7` + this change; the reload of the cached models, the view worlds and the sleeping worlds against `de27566ca` + the change that adds it (tests, not tried in the editor); the materials of a project type against the change that adds them (tests; in the editor on a copy of `MaterialGraphSample`, 2027-01-02: parameter rows, animated preview, a parameter added to the file)
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.material` asset: a lit preview of the material on a sphere, and an Inspector that lists the properties of the material definition and edits them with undo, redo and save. Also how a material is set on the slot of a static model component, and the `material.*` remote commands.
 > **Code:** `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs`, `CasaEngine.Editor/Controls/MaterialHierarchyPanel.cs`, `CasaEngine.Editor/Controls/MaterialInspectorView.cs`, `CasaEngine.Editor/Inspector/MaterialInspectorProperties.cs`, `CasaEngine.EditorServices/Materials/MaterialDefinitionEditorRegistry.cs`, `CasaEngine.Editor/Controls/ComponentEditors/StaticModelComponentEditor.cs`, `CasaEngine.Editor/Remote/EditorRemoteMaterialCommands.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenMaterialAsset`, `TrySaveMaterialDocument`, `OnEditorAssetSaved`), `CasaEngine.Editor/GameEditor.Remote.cs`
@@ -15,7 +15,7 @@ Edit one material asset without leaving the editor. A material is a [definition]
 - A project is open in the editor.
 - A `.material` file of the project. The file must hold `definition_id` and every key of its `properties` object must be a property of that definition; otherwise the editor does not open it (see "Limitations").
 - Saving needs a loaded project and no running Play session (`GameEditor.SaveCurrentProject`).
-- There is no "New Material" command in the Content Browser menus (`ContentContextMenu` offers New Folder, Import File, Open, Rename, Duplicate and the others, no asset creation). A `.material` comes from the import of a model (`EditorAssetImportService` writes one per imported material), from a texture dropped on a model part (see [world-editing.md](world-editing.md)), from a copy of an existing file, or from the remote command `material.create` (see "Actions").
+- There is no "New Material" command on a folder. A material of a project type is created from its `.matdef` file (see "Materials of a project type"). Another `.material` comes from the import of a model (`EditorAssetImportService` writes one per imported material), from a texture dropped on a model part (see [world-editing.md](world-editing.md)), from a copy of an existing file, or from the remote command `material.create` (see "Actions").
 
 ## Access
 
@@ -78,13 +78,23 @@ The `material.*` commands of [editor-remote-control.md](editor-remote-control.md
 
 | Command | Does |
 |---|---|
-| `material.create` | Creates `<folder>/<name>.material` from a definition (default `lit-diffuse`; others: `unlit-texture`, `lit-pbr`) with no property set, adds it to the catalog and saves the catalog. Never overwrites a file nor reuses a catalogued name. Does not open it. |
+| `material.create` | Creates `<folder>/<name>.material` from a definition (default `lit-diffuse`; others: `unlit-texture`, `lit-pbr`) with no property set, adds it to the catalog and saves the catalog. Never overwrites a file nor reuses a catalogued name. Does not open it. `definition` also takes the asset id or the project file of a `.matdef`. |
 | `material.get` | Opens the material in its panel, then lists each property of the definition: `key`, `display_name`, `type` (the number of `MaterialPropertyType`: 0 Float, 1 Integer, 2 Boolean, 3 Color, 4 Vector2, 5 Vector3, 6 Vector4, 7 Texture, 8 Enum, 9 String), `value` as text, `is_local` (the material sets it), `min_value`, `max_value` and `options`. Opening the panel changes the interface although the command is declared read-only (see "Limitations", D13). |
 | `material.set_property` | Sets one property through the panel history, as an edit in the Inspector does. The value is checked first: finite numbers inside the bounds of the definition, an enum value among the options, a catalogued texture (a `.dds` for the reflection cube map), text of 4096 characters at most. |
 | `material.save` | Saves one open material (see "Saving"). |
 | `component.material_override` | Sets, or clears with `null`, the material of a slot of a static model component. See "Editable properties". |
 
 Replayed on the copy: `material.set_property` with `metallic` 1.5 answered `'metallic' must be within [0, 1].`; an unknown property answered `Property 'nope' not found.`; `base_color` with `"abc"` answered `Unable to parse 'abc' for property 'base_color'.` All three refused with the reason `invalid_argument`.
+
+## Materials of a project type
+
+A `.matdef` file declares a material type ([material-definitions.md](../engine/material-definitions.md)). The file must be in the asset catalog.
+
+- **Create Material**, on a `.matdef` file of the Content Browser, writes a `.material` of that type next to it and opens it. It never writes over a file, and it can be undone. For a `Transparent` or `Additive` surface, `cast_shadows` is written as `false`.
+- The Inspector shows one section, **Parameters**, with the settings in the order of the file, their names and their bounds. Edits, resets, undo and save work as for the other materials.
+- The states the type fixes (`surface`, `two_sided`) are written after the name of the definition, as **Set by the type**; they are changed in the file.
+- In the preview, the time of the material advances, so an animated effect moves.
+- A `.matdef` saved while the project is open is read again: the rows and the views follow ([material-hot-reload-flow.md](../engine/material-hot-reload-flow.md)).
 
 ## Editable properties
 

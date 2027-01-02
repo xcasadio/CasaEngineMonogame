@@ -6,8 +6,10 @@ public readonly struct ResolvedMaterialRenderState
         bool isTransparent,
         RenderQueue queue,
         string blendStateName,
-        string depthStencilStateName)
+        string depthStencilStateName,
+        string rasterizerStateName = null)
     {
+        RasterizerStateName = rasterizerStateName;
         IsTransparent = isTransparent;
         Queue = queue;
         BlendStateName = blendStateName;
@@ -21,6 +23,9 @@ public readonly struct ResolvedMaterialRenderState
     public string BlendStateName { get; }
 
     public string DepthStencilStateName { get; }
+
+    /// <summary>The faces the type of the material fixes, or null when the material decides.</summary>
+    public string RasterizerStateName { get; }
 }
 
 /// <summary>
@@ -39,13 +44,34 @@ public static class MaterialRenderStateResolver
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(effectiveValues);
 
+        // ADR-0658: the surface mode and the faces of a project type win over the states of the .material.
+        var project = definition.Project;
+        string rasterizer = project?.TwoSided switch
+        {
+            true => "CullNone",
+            false => MaterialAsset.DefaultRasterizerStateName,
+            null => null,
+        };
+        switch (project?.Surface)
+        {
+            case MaterialSurfaceMode.Opaque:
+                return new ResolvedMaterialRenderState(false, RenderQueue.Opaque, "Opaque", "Default", rasterizer);
+            case MaterialSurfaceMode.Masked:
+                return new ResolvedMaterialRenderState(false, RenderQueue.AlphaTest, "Opaque", "Default", rasterizer);
+            case MaterialSurfaceMode.Transparent:
+                return new ResolvedMaterialRenderState(true, RenderQueue.Transparent, "NonPremultiplied", "Read", rasterizer);
+            case MaterialSurfaceMode.Additive:
+                return new ResolvedMaterialRenderState(true, RenderQueue.Transparent, "Additive", "Read", rasterizer);
+        }
+
         if (materialAsset.Queue == RenderQueue.AlphaTest)
         {
             return new ResolvedMaterialRenderState(
                 isTransparent: false,
                 queue: RenderQueue.AlphaTest,
                 blendStateName: materialAsset.BlendStateName,
-                depthStencilStateName: materialAsset.DepthStencilStateName);
+                depthStencilStateName: materialAsset.DepthStencilStateName,
+                rasterizerStateName: rasterizer);
         }
 
         bool transparencyFromProperties = HasTransparencyValue(definition, effectiveValues);
@@ -74,7 +100,7 @@ public static class MaterialRenderStateResolver
             depthStencilStateName = "Read";
         }
 
-        return new ResolvedMaterialRenderState(isTransparent, queue, blendStateName, depthStencilStateName);
+        return new ResolvedMaterialRenderState(isTransparent, queue, blendStateName, depthStencilStateName, rasterizer);
     }
 
     private static bool HasTransparencyValue(

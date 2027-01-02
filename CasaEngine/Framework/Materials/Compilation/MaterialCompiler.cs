@@ -286,6 +286,11 @@ public sealed class MaterialCompiler
         List<IDisposable> textureHolds,
         MissingReference report)
     {
+        if (definition.Project != null)
+        {
+            return CreateParameterMaterial(materialAsset, definition, effectiveValues, resolvedTextures);
+        }
+
         RuntimeMaterialFactory factory;
         lock (RuntimeMaterialFactoryLock)
         {
@@ -392,6 +397,37 @@ public sealed class MaterialCompiler
         return material;
     }
 
+    private static ParameterMaterial CreateParameterMaterial(
+        MaterialAsset materialAsset,
+        MaterialDefinition definition,
+        IReadOnlyDictionary<string, MaterialValue> effectiveValues,
+        IReadOnlyDictionary<string, Texture2D> resolvedTextures)
+    {
+        var definitionAssetId = Guid.Parse(definition.Id);
+        var material = new ParameterMaterial(
+            definition.Project, definitionAssetId, AssetCatalog.Get(definitionAssetId)?.FileName ?? definition.DisplayName);
+        ApplyCommonSettings(materialAsset, material, definition, effectiveValues);
+        if (material.ShaderAssetId == Guid.Empty)
+        {
+            material.ShaderAssetId = definition.Project.ShaderAssetId;
+        }
+
+        for (int i = 0; i < definition.Properties.Count; i++)
+        {
+            var key = definition.Properties[i].Key;
+            if (definition.Properties[i].ValueType == MaterialPropertyType.Texture)
+            {
+                material.SetTexture(i, resolvedTextures[key]);
+            }
+            else
+            {
+                material.SetValue(i, effectiveValues[key]);
+            }
+        }
+
+        return material;
+    }
+
     private static UnlitTextureMaterial CreateUnlitTextureMaterial(
         MaterialAsset materialAsset,
         MaterialDefinition definition,
@@ -428,7 +464,7 @@ public sealed class MaterialCompiler
         material.ReceiveShadows = materialAsset.ReceiveShadows;
         material.SetBlendStateByName(resolvedRenderState.BlendStateName);
         material.SetDepthStateByName(resolvedRenderState.DepthStencilStateName);
-        material.SetRasterizerStateByName(materialAsset.RasterizerStateName);
+        material.SetRasterizerStateByName(resolvedRenderState.RasterizerStateName ?? materialAsset.RasterizerStateName);
         material.DepthBias = materialAsset.DepthBias;
         material.SlopeScaleDepthBias = materialAsset.SlopeScaleDepthBias;
         material.SetSamplerStateByName(materialAsset.SamplerStateName);

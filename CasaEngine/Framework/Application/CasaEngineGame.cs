@@ -1781,6 +1781,38 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         var stopwatch = Stopwatch.StartNew();
         _materialDependencyIndex.RefreshMaterialDependency(materialAssetId);
         var affectedMaterialAssetIds = _materialDependencyIndex.GetAffectedMaterialAssetIds(materialAssetId);
+        var hotReloadMetrics = ReloadMaterials(affectedMaterialAssetIds, new[] { materialAssetId }, authoringMaterialAsset, stopwatch);
+
+        Logs.WriteInfo(
+            $"[MaterialHotReload] material='{materialAssetId}' affectedMaterials={hotReloadMetrics.AffectedMaterialCount} invalidatedRuntimeMaterials={hotReloadMetrics.InvalidatedRuntimeMaterialCount} invalidatedAuthoringMaterials={hotReloadMetrics.InvalidatedAuthoringMaterialCount} refreshedStaticModelComponents={hotReloadMetrics.RefreshedStaticModelComponentCount} recalculatedOverrideSlots={hotReloadMetrics.RecalculatedOverrideSlotCount} authoringCacheHits={hotReloadMetrics.AuthoringMaterialCacheHitCount} authoringCacheMisses={hotReloadMetrics.AuthoringMaterialCacheMissCount} invalidatedViews={hotReloadMetrics.InvalidatedViewCount} elapsedMs={hotReloadMetrics.ElapsedMilliseconds:F2}");
+
+        return hotReloadMetrics;
+    }
+
+    /// <summary>
+    /// Shows again the materials of the type of the <c>.matdef</c> file <paramref name="definitionAssetId"/>, and those that
+    /// inherit from them, once the type was read again.
+    /// </summary>
+    public MaterialHotReloadMetrics ReloadMaterialDefinition(Guid definitionAssetId)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        var affectedMaterialAssetIds = _materialDependencyIndex.GetMaterialAssetIdsOfDefinition(definitionAssetId);
+
+        // Their values were read against the previous type: all are read again.
+        var hotReloadMetrics = ReloadMaterials(affectedMaterialAssetIds, affectedMaterialAssetIds, null, stopwatch);
+
+        Logs.WriteInfo(
+            $"[MaterialHotReload] definition='{definitionAssetId}' affectedMaterials={hotReloadMetrics.AffectedMaterialCount} refreshedStaticModelComponents={hotReloadMetrics.RefreshedStaticModelComponentCount} elapsedMs={hotReloadMetrics.ElapsedMilliseconds:F2}");
+
+        return hotReloadMetrics;
+    }
+
+    private MaterialHotReloadMetrics ReloadMaterials(
+        HashSet<Guid> affectedMaterialAssetIds,
+        IEnumerable<Guid> rereadAuthoringMaterialIds,
+        MaterialAsset authoringMaterialAsset,
+        Stopwatch stopwatch)
+    {
         int invalidatedRuntimeMaterialCount = 0;
         foreach (Guid affectedMaterialId in affectedMaterialAssetIds)
         {
@@ -1793,13 +1825,16 @@ public partial class CasaEngineGame : Game, IObservableUpdate
         int invalidatedAuthoringMaterialCount = 0;
         if (RuntimeContext.MaterialAuthoringCache != null)
         {
-            if (authoringMaterialAsset != null && authoringMaterialAsset.Id == materialAssetId)
+            foreach (Guid materialId in rereadAuthoringMaterialIds)
             {
-                RuntimeContext.MaterialAuthoringCache.Set(authoringMaterialAsset);
-            }
-            else if (RuntimeContext.MaterialAuthoringCache.Invalidate(materialAssetId))
-            {
-                invalidatedAuthoringMaterialCount = 1;
+                if (authoringMaterialAsset != null && authoringMaterialAsset.Id == materialId)
+                {
+                    RuntimeContext.MaterialAuthoringCache.Set(authoringMaterialAsset);
+                }
+                else if (RuntimeContext.MaterialAuthoringCache.Invalidate(materialId))
+                {
+                    invalidatedAuthoringMaterialCount++;
+                }
             }
         }
 
@@ -1817,9 +1852,6 @@ public partial class CasaEngineGame : Game, IObservableUpdate
             staticModelHotReloadMetrics.AuthoringMaterialCacheMissCount,
             invalidatedViewCount,
             stopwatch.Elapsed.TotalMilliseconds);
-
-        Logs.WriteInfo(
-            $"[MaterialHotReload] material='{materialAssetId}' affectedMaterials={hotReloadMetrics.AffectedMaterialCount} invalidatedRuntimeMaterials={hotReloadMetrics.InvalidatedRuntimeMaterialCount} invalidatedAuthoringMaterials={hotReloadMetrics.InvalidatedAuthoringMaterialCount} refreshedStaticModelComponents={hotReloadMetrics.RefreshedStaticModelComponentCount} recalculatedOverrideSlots={hotReloadMetrics.RecalculatedOverrideSlotCount} authoringCacheHits={hotReloadMetrics.AuthoringMaterialCacheHitCount} authoringCacheMisses={hotReloadMetrics.AuthoringMaterialCacheMissCount} invalidatedViews={hotReloadMetrics.InvalidatedViewCount} elapsedMs={hotReloadMetrics.ElapsedMilliseconds:F2}");
 
         return hotReloadMetrics;
     }

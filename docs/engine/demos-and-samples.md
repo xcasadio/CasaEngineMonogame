@@ -1,9 +1,9 @@
 # Demos and sample projects
 
 > **Status:** Implemented
-> **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo); the flipbook demo against `d3107dd65 with the change add-held-flipbook-image`
+> **Verified against:** `f041715a5`; `SandBoxGame` against `ec1ebf184 + this change`; the scene management demo against `911b1e7cf` + this change (demo); the flipbook demo against `d3107dd65 with the change add-held-flipbook-image`; `MaterialGraphSample` against `de4ecd1c5` + this change (editor, publication)
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (77 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (77 demos, in 11 themes) and the 28 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -174,6 +174,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | `GameInstanceSample` | Two worlds under one game instance: a menu, options, a sky set on the views, a controller made by code, and a count that survives the world changes (ADR-0399). | Launcher, after building the solution for the DLL; `--world BlueWorld` starts in the second world. Also in the editor, in both play modes. | yes | [game-instance.md](game-instance.md) |
 | `PluginSample` | Two boxes turned by the component of a plugin, `Spinner`, whose editor module adds the details of the component, a panel and a command (ADR-0406, ADR-0407). | Launcher or editor, after building `CasaEngine.Editor.MonoGame.sln` for both modules. | yes | [project-plugins.md](project-plugins.md) |
 | `SkinnedAnimationSample` | A rigged soldier with four clips, a `.skeletonAnim` document, and a cutscene with roles previewed in a demo world; meant for the editor. | Editor, `--open-asset` (see README). | yes | [skeletal-animation.md](skeletal-animation.md) |
+| `MaterialGraphSample` | A material type declared in a `.matdef`, its effect written by hand and three materials on three boxes, without C# code (ADR-0658). | Editor, or published with `casa-publish`. | yes | [material-definitions.md](material-definitions.md) |
 | `SourceEffectSample` | An effect kept as text source in the catalogue (`Effects/Ripple.fx`, asset type `fx`), compiled by the tooling into a cache file. | Editor. | yes | [project-effect-cache.md](project-effect-cache.md) |
 | `SplineEditingSample` | A closed `.spline` of eight points with a `width` channel, a `tunnel` range and two markers, placed by two entities of `SplineWorld.world`; the second one is moved, turned and scaled. A spline draws nothing in the game: the sample is meant for the editor. | Editor. | yes | [splines.md](splines.md), [viewport-component-handles.md](../editor/viewport-component-handles.md) |
 

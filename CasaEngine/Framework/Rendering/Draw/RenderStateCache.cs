@@ -14,6 +14,10 @@ public sealed class RenderStateCache
     private RasterizerState   _currentRasterizer;
     private SamplerState      _currentSampler;
 
+    // The texture slots whose sampling an effect of a project may set in its passes.
+    private const int SamplerSlots = 16;
+    private readonly SamplerState[] _savedSamplers = new SamplerState[SamplerSlots];
+
     // Set by the mesh draws before each Apply; null while the debug tools change nothing (ADR-0508).
     internal RenderDebugState DebugState;
 
@@ -120,6 +124,24 @@ public sealed class RenderStateCache
         }
 
         return changed;
+    }
+
+    /// <summary>Keeps the sampling of every slot before a draw whose effect writes its own.</summary>
+    internal void SaveSamplers(GraphicsDevice device)
+    {
+        for (int i = 0; i < SamplerSlots; i++)
+        {
+            _savedSamplers[i] = device.SamplerStates[i];
+        }
+    }
+
+    /// <summary>Puts back the sampling kept by <see cref="SaveSamplers"/>: it must not stay for the next material.</summary>
+    internal void RestoreSamplers(GraphicsDevice device)
+    {
+        for (int i = 0; i < SamplerSlots; i++)
+        {
+            device.SamplerStates[i] = _savedSamplers[i];
+        }
     }
 
     /// <summary>Clears all tracked state references so that the first draw of the next frame always applies the state.</summary>

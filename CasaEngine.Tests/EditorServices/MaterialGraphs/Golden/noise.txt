@@ -1,0 +1,15 @@
+    // [n0] Noise
+    float n0 = SurfaceNoise(float2(0.5f, 0.0f) * 1.0f);
+    // [n1] Add
+    float n1 = n0 + 0.0f;
+    // [n2] Surface
+    output.Color = (((float4)n1)).rgb;
+---
+{
+  "version": 1,
+  "name": "noise",
+  "shader_asset_id": "5d0c1b2a-9f4e-4f3a-8b7c-6d5e4f3a2b10",
+  "surface": "Opaque",
+  "two_sided": false,
+  "parameters": []
+}

@@ -112,6 +112,9 @@ public struct RenderItem
     /// </summary>
     public MaterialUvTransform UvTransform;
 
+    /// <summary>The scaled time of the world that submits the item, for a material whose effect reads <c>MaterialTime</c> (ADR-0659).</summary>
+    public float MaterialTime;
+
     /// <summary>
     /// The tint of the render group of the submitting entity (ADR-0436). The default value tints nothing, and is the only
     /// value the renderer gives to a draw that nothing tints.

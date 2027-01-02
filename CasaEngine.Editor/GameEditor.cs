@@ -12,6 +12,7 @@ using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Materials;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.Dependencies;
 using CasaEngine.EditorServices.AssetPreview;
@@ -959,6 +960,47 @@ public partial class GameEditor : Game, IObservableUpdate
             $"[Editor] Reloaded material asset='{e.RelativePath}' id='{materialAssetId}' affectedMaterials={hotReloadMetrics.AffectedMaterialCount} invalidatedRuntimeMaterials={hotReloadMetrics.InvalidatedRuntimeMaterialCount} invalidatedAuthoringMaterials={hotReloadMetrics.InvalidatedAuthoringMaterialCount} refreshedStaticModelComponents={hotReloadMetrics.RefreshedStaticModelComponentCount} recalculatedOverrideSlots={hotReloadMetrics.RecalculatedOverrideSlotCount} authoringCacheHits={hotReloadMetrics.AuthoringMaterialCacheHitCount} authoringCacheMisses={hotReloadMetrics.AuthoringMaterialCacheMissCount} invalidatedViews={hotReloadMetrics.InvalidatedViewCount} elapsedMs={hotReloadMetrics.ElapsedMilliseconds:F2}");
     }
 
+    // A .matdef file changed, or was added to the catalog. A file that cannot be read keeps the last valid type (the
+    // registry says why), and nothing is drawn again.
+    private void ReloadProjectMaterialDefinition(Guid definitionAssetId)
+    {
+        if (!MaterialDefinitionRegistry.ReloadProjectDefinition(definitionAssetId, out string failure))
+        {
+            if (failure != null)
+            {
+                EditorDiagnosticsBuffer.Append(LogVerbosity.Error, $"[Editor] {failure}");
+            }
+
+            return;
+        }
+
+        string definitionId = definitionAssetId.ToString();
+        MaterialDefinitionEditorRegistry.Default.Forget(definitionId);
+        _editorRuntime?.ReloadMaterialDefinition(definitionAssetId);
+
+        foreach (var materialInspectorPanel in _materialInspectorPanels.Values)
+        {
+            if (!string.Equals(materialInspectorPanel.LoadedMaterialAsset?.DefinitionId, definitionId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            materialInspectorPanel.CommitPendingEdit();
+            if (!materialInspectorPanel.IsDirty)
+            {
+                ReadMaterialInspectorPanelAgain(materialInspectorPanel);
+            }
+            else if (materialInspectorPanel.ApplyDefinitionChange()
+                     && TryGetMaterialInspectorPanelId(materialInspectorPanel, out var panelId))
+            {
+                // Its entries may write a value the new type does not take.
+                _editorHistory.Clear(new EditorHistoryContext(EditorHistoryContextKind.Material, panelId));
+            }
+        }
+
+        EditorDiagnosticsBuffer.Append(LogVerbosity.Info, $"[Editor] Material definition '{definitionId}' read again.");
+    }
+
     private void HandleSavedSpriteAsset(EditorAssetSavedEventArgs e)
     {
         SpriteData savedSpriteAsset = TryGetSavedSpriteAssetForHotReload(e);
@@ -1285,7 +1327,8 @@ public partial class GameEditor : Game, IObservableUpdate
         _shaderSourceHotReloadService.Reconfigure();
 
         // ADR-0297: the project's source effects are compiled before the first world can acquire them.
-        _projectEffectService ??= new EditorProjectEffectService(() => _editorRuntime?.AssetContentManager);
+        _projectEffectService ??= new EditorProjectEffectService(
+            () => _editorRuntime?.AssetContentManager, ReloadProjectMaterialDefinition);
         _projectEffectService.Reconfigure();
         EnsureShellChromeInitialized();
         EnsureDockHostInitialized();
@@ -1859,6 +1902,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _contentBrowserPanel.ReimportHost = CreateModelReimportHost();
             _contentBrowserPanel.AssetSearch = new AssetDependencySearch(() => EditorProjectSession.CurrentProjectFilePath);
             _contentBrowserPanel.UnsavedDocuments = GetModifiedDocumentTitles;
+            _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.MaterialDefinition, "Create Material", CreateMaterialFromDefinition);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Effect", CreateParticleAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Sound", CreateSoundAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Texture Flipbooks", CreateTextureFlipbooksAssetInFolder);
@@ -6456,6 +6500,62 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
+    // A material of the type of a .matdef file, next to it.
+    private void CreateMaterialFromDefinition(ContentItem definitionItem)
+    {
+        if (definitionItem == null || definitionItem.IsDirectory || EditorHistoryService.Current.RefuseWhileSuspended("Create Material"))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(EngineEnvironment.ProjectPath))
+        {
+            Logs.WriteWarning("Cannot create material because no project path is configured.");
+            return;
+        }
+
+        if (TryCreateMaterialFromDefinition(definitionItem.FullPath, out var fullPath, out var relativePath, out var errorMessage))
+        {
+            _contentBrowserPanel?.RecordCreatedAsset("Create Material", fullPath, AssetCatalog.GetByFileName(relativePath).Id);
+            _contentBrowserPanel?.Refresh();
+            TryOpenEditorAsset(fullPath);
+            Logs.WriteInfo($"Material created: {relativePath}");
+            return;
+        }
+
+        _contentBrowserPanel?.Refresh();
+        Logs.WriteWarning(errorMessage);
+    }
+
+    internal static bool TryCreateMaterialFromDefinition(
+        string definitionFullPath,
+        out string fullPath,
+        out string relativePath,
+        out string errorMessage)
+    {
+        string definitionRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, definitionFullPath);
+        var definition = AssetCatalog.GetByFileName(definitionRelativePath)
+                         ?? AssetCatalog.GetByFileName(definitionRelativePath.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (definition == null)
+        {
+            fullPath = string.Empty;
+            relativePath = string.Empty;
+            errorMessage = $"Cannot create material: '{definitionRelativePath}' is not in the asset catalog. Import it into the project first.";
+            return false;
+        }
+
+        string baseName = Path.GetFileNameWithoutExtension(definitionFullPath);
+        return TryCreateAssetFile(
+            Path.GetDirectoryName(definitionFullPath),
+            "material",
+            folder => CreateUniqueAssetPath(folder, baseName, Constants.FileNameExtensions.Material),
+            (assetName, relativeName) => ProjectMaterialCreation.Create(definition.Id.ToString(), assetName, relativeName),
+            EditorAssetSaveSource.MaterialInspectorPanel,
+            out fullPath,
+            out relativePath,
+            out errorMessage);
+    }
+
     internal static bool TryCreateGameplayModeAssetInFolder(
         string folderPath,
         out string fullPath,
@@ -9580,6 +9680,11 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _cutsceneTimelinePanel?.Update();
+
+        foreach (var materialInspectorPanel in _materialInspectorPanels.Values)
+        {
+            materialInspectorPanel.Update(gameTime);
+        }
 
         foreach (var spriteInspectorPanel in _spriteInspectorPanels.Values)
         {

@@ -36,12 +36,65 @@ public sealed class MaterialDefinition
         _propertiesBySerializedName = BuildPropertyLookupBySerializedName(Properties);
     }
 
+    // A type of a .matdef file: no class of its own, and it may have no property at all.
+    internal MaterialDefinition(string id, ProjectMaterialDefinition project)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        ArgumentNullException.ThrowIfNull(project);
+
+        Id = id;
+        DisplayName = project.Name;
+        Description = string.Empty;
+        RuntimeMaterialType = typeof(ParameterMaterial);
+        LegacyTypeNames = Array.Empty<string>();
+        Project = project;
+
+        var properties = new MaterialPropertyDefinition[project.Parameters.Count];
+        for (int i = 0; i < properties.Length; i++)
+        {
+            properties[i] = ToProperty(project.Parameters[i]);
+        }
+
+        Properties = properties;
+        _propertiesByKey = BuildPropertyLookupByKey(Properties);
+        _propertiesBySerializedName = BuildPropertyLookupBySerializedName(Properties);
+    }
+
+    /// <summary>The <c>.matdef</c> file the type comes from, or null for a type declared in code.</summary>
+    public ProjectMaterialDefinition Project { get; }
+
     public string Id { get; }
     public string DisplayName { get; }
     public string Description { get; }
     public Type RuntimeMaterialType { get; }
     public IReadOnlyList<string> LegacyTypeNames { get; }
     public IReadOnlyList<MaterialPropertyDefinition> Properties { get; }
+
+    private static MaterialPropertyDefinition ToProperty(ProjectMaterialParameter parameter)
+    {
+        bool texture = parameter.Type == MaterialPropertyType.Texture;
+        var value = parameter.Default ?? parameter.Type switch
+        {
+            MaterialPropertyType.Float => MaterialValue.FromFloat(Math.Clamp(0f, parameter.Min ?? float.MinValue, parameter.Max ?? float.MaxValue)),
+            MaterialPropertyType.Boolean => MaterialValue.FromBoolean(false),
+            MaterialPropertyType.Color => MaterialValue.FromColor(Microsoft.Xna.Framework.Color.White),
+            MaterialPropertyType.Vector2 => MaterialValue.FromVector2(default),
+            MaterialPropertyType.Vector3 => MaterialValue.FromVector3(default),
+            MaterialPropertyType.Vector4 => MaterialValue.FromVector4(default),
+            _ => MaterialValue.FromTextureId(Guid.Empty),
+        };
+
+        return new MaterialPropertyDefinition(
+            parameter.Key,
+            parameter.Name,
+            parameter.Type,
+            texture ? MaterialPropertyGroup.Textures : MaterialPropertyGroup.Surface,
+            texture ? MaterialPropertyFlags.AssetReference : MaterialPropertyFlags.SupportsOverrides,
+            value.ToObject(),
+            assetKind: texture ? "texture" : null,
+            minValue: parameter.Min,
+            maxValue: parameter.Max);
+    }
 
     public bool TryGetProperty(string key, out MaterialPropertyDefinition propertyDefinition)
         => _propertiesByKey.TryGetValue(key, out propertyDefinition!);

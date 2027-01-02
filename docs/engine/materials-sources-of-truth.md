@@ -43,7 +43,7 @@ Decisions: see [ADR-0012](../decisions/0012-materials-shaders-sources-of-truth.m
 
 | Information | Authoritative source today | Notes |
 | --- | --- | --- |
-| Material schema and defaults | `MaterialDefinition` | Static registry; built-ins from `BuiltInMaterialDefinitions`, extra definitions through `MaterialDefinitionRegistry.Register(...)` (optional runtime factory and override mapper) |
+| Material schema and defaults | `MaterialDefinition` | Static registry; built-ins from `BuiltInMaterialDefinitions`, extra definitions through `MaterialDefinitionRegistry.Register(...)` (optional runtime factory and override mapper). A project type has its `.matdef` file as its source: the registry loads it and holds the last valid one ([material-definitions.md](material-definitions.md), ADR-0658) |
 | Persisted material values | `MaterialAsset` + parent chain | Resolved in `MaterialCompiler` |
 | Persisted per-instance overrides | `MaterialInstanceData` | Safe subset mapped to `MaterialPropertyBlock` |
 | Queue / transparency / explicit GPU state | `MaterialAsset` resolved by `MaterialRenderStateResolver` | Reflected into both `CompiledMaterial` and `MaterialBase` |

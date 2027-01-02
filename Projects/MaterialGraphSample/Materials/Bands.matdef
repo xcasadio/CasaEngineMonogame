@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "name": "Bands",
+  "shader_asset_id": "3a7e0002-9d24-4c61-b0a5-6e2f1c8a4b10",
+  "surface": "Transparent",
+  "two_sided": false,
+  "parameters": [
+    {
+      "key": "color",
+      "name": "Band color",
+      "type": "Color",
+      "shader_parameter": "BandColor",
+      "default": {
+        "r": 64,
+        "g": 160,
+        "b": 255,
+        "a": 255
+      }
+    },
+    {
+      "key": "count",
+      "name": "Bands per unit",
+      "type": "Float",
+      "shader_parameter": "BandCount",
+      "default": 3,
+      "min": 1,
+      "max": 10
+    },
+    {
+      "key": "speed",
+      "name": "Climbing speed",
+      "type": "Float",
+      "shader_parameter": "BandSpeed",
+      "default": 0.5,
+      "min": -4,
+      "max": 4
+    }
+  ]
+}

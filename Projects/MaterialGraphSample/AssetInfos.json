@@ -1,0 +1,130 @@
+{
+  "asset_infos": [
+    {
+      "id": "3a7e0001-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "MaterialWorld",
+      "file_name": "MaterialWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "3a7e0002-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Bands",
+      "file_name": "Effects\\Bands.fx",
+      "asset_type": "fx"
+    },
+    {
+      "id": "3a7e0003-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Bands-type",
+      "file_name": "Materials\\Bands.matdef",
+      "asset_type": "matdef"
+    },
+    {
+      "id": "3a7e0004-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "BlueBands",
+      "file_name": "Materials\\BlueBands.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "3a7e0005-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "OrangeBands",
+      "file_name": "Materials\\OrangeBands.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "3a7e0006-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "GreenBands",
+      "file_name": "Materials\\GreenBands.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "3a7e0007-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "box",
+      "file_name": "Models\\box.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "3a7e0008-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "grey-image",
+      "file_name": "Images\\grey.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "3a7e0009-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "grey-texture",
+      "file_name": "Images\\grey.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "3a7e0010-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Ground",
+      "file_name": "Materials\\Ground.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "3a7e0020-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "GraphWorld",
+      "file_name": "GraphWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "3a7e0021-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Shield",
+      "file_name": "Materials\\Shield.fx",
+      "asset_type": "fx"
+    },
+    {
+      "id": "3a7e0022-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Shield-type",
+      "file_name": "Materials\\Shield.matdef",
+      "asset_type": "matdef"
+    },
+    {
+      "id": "3a7e0026-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Shield-graph",
+      "file_name": "Materials\\Shield.materialgraph",
+      "asset_type": "materialgraph"
+    },
+    {
+      "id": "3a7e0031-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Dissolve",
+      "file_name": "Materials\\Dissolve.fx",
+      "asset_type": "fx"
+    },
+    {
+      "id": "3a7e0032-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Dissolve-type",
+      "file_name": "Materials\\Dissolve.matdef",
+      "asset_type": "matdef"
+    },
+    {
+      "id": "3a7e0036-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Dissolve-graph",
+      "file_name": "Materials\\Dissolve.materialgraph",
+      "asset_type": "materialgraph"
+    },
+    {
+      "id": "3a7e0023-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "ShieldBlue",
+      "file_name": "Materials\\ShieldBlue.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "3a7e0024-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "ShieldRed",
+      "file_name": "Materials\\ShieldRed.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "3a7e0025-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "ShieldGold",
+      "file_name": "Materials\\ShieldGold.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "3a7e0033-9d24-4c61-b0a5-6e2f1c8a4b10",
+      "name": "Dissolve",
+      "file_name": "Materials\\Dissolve.material",
+      "asset_type": "material"
+    }
+  ]
+}

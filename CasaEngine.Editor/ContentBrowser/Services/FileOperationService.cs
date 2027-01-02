@@ -2045,6 +2045,12 @@ public sealed class FileOperationService : IDisposable
         for (int i = 0; i < copies.Count; i++)
         {
             string path = Path.Combine(EngineEnvironment.ProjectPath, copies[i].FileName);
+            if (string.Equals(Path.GetExtension(path), Constants.FileNameExtensions.MaterialGraph, StringComparison.OrdinalIgnoreCase))
+            {
+                ForgetGeneratedFiles(path);
+                continue;
+            }
+
             if (!TryReadOwnId(path, out string text, out string ownId))
             {
                 continue;
@@ -2052,6 +2058,28 @@ public sealed class FileOperationService : IDisposable
 
             string pattern = $"(\"id\"\\s*:\\s*\"){Regex.Escape(ownId)}\"";
             string rewritten = Regex.Replace(text, pattern, $"${{1}}{copies[i].Id}\"");
+            EditorCreatedPaths.Write(path, () => File.WriteAllBytes(path, Encoding.UTF8.GetBytes(rewritten)));
+        }
+    }
+
+    // A material graph names the files it generates (ADR-0659), and saving a copy that kept the names would replace those
+    // of the original: the copy names none, and generates its own. Only the two ids are rewritten.
+    private static void ForgetGeneratedFiles(string path)
+    {
+        string text;
+        try
+        {
+            text = StrictUtf8.GetString(File.ReadAllBytes(path));
+        }
+        catch (DecoderFallbackException exception)
+        {
+            Logs.WriteWarning($"'{path}' is not UTF-8: the copy still names the generated files of the original. {exception.Message}");
+            return;
+        }
+
+        string rewritten = Regex.Replace(text, "(\"(?:shader|definition)_asset_id\"\\s*:\\s*\")[^\"]*\"", $"${{1}}{Guid.Empty}\"");
+        if (rewritten != text)
+        {
             EditorCreatedPaths.Write(path, () => File.WriteAllBytes(path, Encoding.UTF8.GetBytes(rewritten)));
         }
     }

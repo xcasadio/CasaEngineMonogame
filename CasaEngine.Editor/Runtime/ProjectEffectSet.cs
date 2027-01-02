@@ -69,23 +69,10 @@ internal sealed class ProjectEffectSet : IDisposable
 
         foreach (AssetInfo assetInfo in catalogue)
         {
-            if (!IsSourceEffect(assetInfo))
+            if (TryGetSourcePath(assetInfo, out string relative))
             {
-                continue;
+                _entries.Add(new Entry(assetInfo.Id, relative));
             }
-
-            string relative;
-            try
-            {
-                relative = ProjectEffectCache.NormalizeRelativePath(assetInfo.FileName);
-            }
-            catch (ArgumentException ex)
-            {
-                _report(LogVerbosity.Warning, $"[Editor] Source effect '{assetInfo.Name}' skipped: {ex.Message}");
-                continue;
-            }
-
-            _entries.Add(new Entry(assetInfo.Id, relative));
         }
     }
 
@@ -101,6 +88,69 @@ internal sealed class ProjectEffectSet : IDisposable
         return assetInfo != null
             && !string.IsNullOrWhiteSpace(assetInfo.FileName)
             && string.Equals(Path.GetExtension(assetInfo.FileName), ".fx", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Follows the catalog of the open project: drops the effects it no longer lists under the same file, giving their hold
+    /// back, and adds to <paramref name="added"/> those it now lists.
+    /// </summary>
+    public void Synchronize(IEnumerable<AssetInfo> catalogue, List<Entry> added)
+    {
+        ArgumentNullException.ThrowIfNull(catalogue);
+        ArgumentNullException.ThrowIfNull(added);
+
+        var listed = new Dictionary<Guid, string>();
+        foreach (AssetInfo assetInfo in catalogue)
+        {
+            if (TryGetSourcePath(assetInfo, out string relative))
+            {
+                listed[assetInfo.Id] = relative;
+            }
+        }
+
+        for (int i = _entries.Count - 1; i >= 0; i--)
+        {
+            Entry entry = _entries[i];
+            if (listed.TryGetValue(entry.Id, out string path)
+                && string.Equals(path, entry.SourceRelativePath, StringComparison.OrdinalIgnoreCase))
+            {
+                listed.Remove(entry.Id);
+                continue;
+            }
+
+            entry.LastGood?.Dispose();
+            entry.LastGood = null;
+            _entries.RemoveAt(i);
+        }
+
+        foreach (var pair in listed)
+        {
+            var entry = new Entry(pair.Key, pair.Value);
+            _entries.Add(entry);
+            added.Add(entry);
+        }
+    }
+
+    public bool Contains(Entry entry) => _entries.Contains(entry);
+
+    private bool TryGetSourcePath(AssetInfo assetInfo, out string relative)
+    {
+        relative = null;
+        if (!IsSourceEffect(assetInfo))
+        {
+            return false;
+        }
+
+        try
+        {
+            relative = ProjectEffectCache.NormalizeRelativePath(assetInfo.FileName);
+            return true;
+        }
+        catch (ArgumentException ex)
+        {
+            _report(LogVerbosity.Warning, $"[Editor] Source effect '{assetInfo.Name}' skipped: {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>

@@ -22,4 +22,6 @@ public enum ContentItemType
     AudioMixer,
     /// <summary>A type declared by a plugin of the project; its extension tells which one.</summary>
     PluginAsset,
+    /// <summary>A <c>.matdef</c> file: a material type of the project.</summary>
+    MaterialDefinition,
 }

@@ -291,6 +291,7 @@ public static class AssetCatalog
         }
 
         IsLoaded = false;
+        MaterialDefinitionRegistry.ForgetProjectDefinitions();
     }
 
     /// <summary>Reports a name that game code gave; see <see cref="ReportNameLookups"/>.</summary>

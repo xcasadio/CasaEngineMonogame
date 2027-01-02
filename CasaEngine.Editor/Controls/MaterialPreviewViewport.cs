@@ -49,6 +49,7 @@ internal sealed class MaterialPreviewViewport : IDisposable
         _previewWorldDriver = new PreviewWorldDriver(editorRuntime, new PreviewWorldDriverOptions
         {
             WorldName = "MaterialPreviewWorld",
+            UpdateMode = PreviewWorldUpdateMode.Continuous,
         });
     }
 
@@ -70,6 +71,17 @@ internal sealed class MaterialPreviewViewport : IDisposable
     public void RefreshMaterialAsset()
     {
         RefreshMaterial();
+    }
+
+    /// <summary>
+    /// Advances the time of the preview world by one frame for a material of a project type, whose effect may be animated.
+    /// </summary>
+    public void Update(GameTime gameTime)
+    {
+        if (_runtimeMaterial is ParameterMaterial)
+        {
+            _previewWorldDriver.Tick(gameTime);
+        }
     }
 
     public IReadOnlyList<string> GetAutomationStateSnapshot()

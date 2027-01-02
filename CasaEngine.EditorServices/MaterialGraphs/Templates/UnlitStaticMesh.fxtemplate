@@ -1,0 +1,188 @@
+// Unlit surface template for static models (ADR-0659).
+//
+// The template is the host: vertices, depth warp, texture coordinates, camera occlusion, group tint, colour pipeline and fog.
+// A surface only writes the body of EvaluateSurface, which reads SurfaceInput and nothing of the host: another host can take
+// the same body. Colours of a surface are display colours; the template decodes them at the end (ColorPipeline.fxh).
+
+#include "Macros.fxh"
+
+float4x4 WorldViewProj;
+float4x4 World;
+float4x4 WorldInverseTranspose;
+
+// The opacity of the material, on top of the one of the surface.
+float    Alpha = 1.0f;
+
+// The scaled time of the world, in seconds.
+float    MaterialTime = 0.0f;
+
+float    ColorPipelineIsLinear = 0.0f;
+
+float3   EyePosition;
+float    FogMode;
+float3   FogColor;
+float4   FogDistanceParameters;
+float4   FogHeightParameters;
+
+float4   WarpEyeStrength;
+float4   WarpForwardPivot;
+float4   WarpViewProjRowY;
+
+float4   CameraOcclusionDither;
+
+float4   GroupTint;
+
+float4   UvTransform = float4(1, 1, 0, 0);
+float4   UvWrapRect;
+float4   UvWrapClamp;
+
+#include "ColorPipeline.fxh"
+#include "Fog.fxh"
+#include "DepthWarp.fxh"
+#include "CameraOcclusionDither.fxh"
+#include "GroupTint.fxh"
+#include "UvTransform.fxh"
+
+// --- Surface ---
+
+struct SurfaceInput
+{
+    float2 Uv;
+    float4 VertexColor;
+    float3 PositionWS;
+    float3 NormalWS;
+    float3 ViewDirectionWS;
+    float  Time;
+};
+
+struct SurfaceOutput
+{
+    float3 Color;
+    float3 Emissive;
+    float  Opacity;
+    float  OpacityMask;
+};
+
+// A value noise in [0, 1], one cell per unit of uv.
+float SurfaceHash(float2 cell)
+{
+    return frac(sin(dot(cell, float2(12.9898f, 78.233f))) * 43758.5453f);
+}
+
+float SurfaceNoise(float2 uv)
+{
+    float2 cell = floor(uv);
+    float2 blend = frac(uv);
+    blend = blend * blend * (3.0f - 2.0f * blend);
+    float low = lerp(SurfaceHash(cell), SurfaceHash(cell + float2(1.0f, 0.0f)), blend.x);
+    float high = lerp(SurfaceHash(cell + float2(0.0f, 1.0f)), SurfaceHash(cell + float2(1.0f, 1.0f)), blend.x);
+    return lerp(low, high, blend.y);
+}
+
+//@@PARAMETERS
+
+SurfaceOutput EvaluateSurface(SurfaceInput input)
+{
+    SurfaceOutput output;
+    output.Color = float3(1.0f, 1.0f, 1.0f);
+    output.Emissive = float3(0.0f, 0.0f, 0.0f);
+    output.Opacity = 1.0f;
+    output.OpacityMask = 1.0f;
+
+//@@SURFACE
+
+    return output;
+}
+
+// --- Host ---
+
+struct VS_INPUT
+{
+    float3 Position : POSITION;
+    float3 Normal   : NORMAL;
+    float2 TexCoord : TEXCOORD0;
+};
+
+struct VS_OUTPUT
+{
+    float4 Position : SV_POSITION;
+    float2 TexCoord : TEXCOORD0;
+    float3 PositionWS : TEXCOORD1;
+    float4 OcclusionClip : TEXCOORD2;
+    float3 NormalWS : TEXCOORD3;
+    float4 Color : COLOR0;
+};
+
+VS_OUTPUT TransformSurfaceVertex(float3 position, float3 normal, float2 texCoord, float4 color)
+{
+    VS_OUTPUT output;
+    float3 positionWS = mul(float4(position, 1.0f), World).xyz;
+    float warpDeltaY = ComputeDepthWarpDeltaY(positionWS);
+    output.Position = ApplyDepthWarpToClip(mul(float4(position, 1.0f), WorldViewProj), warpDeltaY);
+    output.TexCoord = ApplyUvTransform(texCoord);
+    output.PositionWS = positionWS + float3(0.0f, warpDeltaY, 0.0f);
+    output.OcclusionClip = output.Position;
+    output.NormalWS = mul(normal, (float3x3)WorldInverseTranspose);
+    output.Color = color;
+    return output;
+}
+
+VS_OUTPUT VS_Surface(VS_INPUT input)
+{
+    return TransformSurfaceVertex(input.Position, input.Normal, input.TexCoord, float4(1.0f, 1.0f, 1.0f, 1.0f));
+}
+
+#if SURFACE_VERTEX_COLOR
+struct VS_INPUT_VC
+{
+    float3 Position : POSITION;
+    float3 Normal   : NORMAL;
+    float2 TexCoord : TEXCOORD0;
+    float4 Color    : COLOR0;
+};
+
+VS_OUTPUT VS_SurfaceVertexColor(VS_INPUT_VC input)
+{
+    return TransformSurfaceVertex(input.Position, input.Normal, input.TexCoord, input.Color);
+}
+#endif
+
+float4 PS_Surface(VS_OUTPUT input) : SV_TARGET
+{
+    ClipCameraOcclusion(input.OcclusionClip);
+
+    SurfaceInput surfaceInput;
+    surfaceInput.Uv = ApplyUvWrap(input.TexCoord);
+    surfaceInput.VertexColor = input.Color;
+    surfaceInput.PositionWS = input.PositionWS;
+    surfaceInput.NormalWS = normalize(input.NormalWS);
+    surfaceInput.ViewDirectionWS = normalize(EyePosition - input.PositionWS);
+    surfaceInput.Time = MaterialTime;
+
+    SurfaceOutput surface = EvaluateSurface(surfaceInput);
+
+#if SURFACE_MASKED
+    clip(surface.OpacityMask * Alpha - 0.5f);
+#endif
+
+    // The tint of the group multiplies the colour (ADR-0659): ApplyGroupTint of white is lerp(1, target, amount).
+    float3 rgb = DecodeColor(surface.Color * ApplyGroupTint(float3(1.0f, 1.0f, 1.0f)));
+
+#if SURFACE_EMISSIVE
+    // ADR-0397: the hue is decoded, an intensity above 1 stays a factor.
+    float peak = max(1.0f, max(surface.Emissive.r, max(surface.Emissive.g, surface.Emissive.b)));
+    rgb += DecodeColor(surface.Emissive / peak) * peak;
+#endif
+
+#if SURFACE_ADDITIVE
+    rgb = ApplyFog(rgb, input.PositionWS, 0.0f);
+#else
+    rgb = ApplyFog(rgb, input.PositionWS, 1.0f);
+#endif
+
+    return float4(rgb, surface.Opacity * Alpha);
+}
+
+// --- Techniques ---
+
+//@@TECHNIQUES

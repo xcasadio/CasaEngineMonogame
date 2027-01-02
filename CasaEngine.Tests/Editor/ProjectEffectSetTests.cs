@@ -1,5 +1,7 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.EditorServices;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Shaders;
@@ -62,6 +64,90 @@ public class ProjectEffectSetTests
         Assert.Empty(affected);
     }
 
+    [Fact]
+    public void Synchronize_FollowsTheEffectsAddedToAndRemovedFromTheCatalogue()
+    {
+        var ripple = new AssetInfo(Guid.NewGuid()) { Name = "ripple", FileName = "Effects/Ripple.fx" };
+        var added = new AssetInfo(Guid.NewGuid()) { Name = "added", FileName = "Effects/Added.fx" };
+        using var set = new ProjectEffectSet(new AssetContentManager(), Path.GetTempPath(), new[] { ripple }, null);
+        ProjectEffectSet.Entry first = set.Entries[0];
+        var news = new List<ProjectEffectSet.Entry>();
+
+        set.Synchronize(new[] { ripple, added }, news);
+
+        Assert.Equal(added.Id, Assert.Single(news).Id);
+        Assert.Equal(2, set.Entries.Count);
+        Assert.Same(first, set.Entries[0]);
+
+        news.Clear();
+        set.Synchronize(new[] { added }, news);
+
+        Assert.Empty(news);
+        Assert.Equal(added.Id, Assert.Single(set.Entries).Id);
+        Assert.False(set.Contains(first));
+    }
+
+    [GpuFact]
+    public void TheService_CompilesAnAddedEffect_HandsOverTheDefinitions_AndForgetsARemovedEffect()
+    {
+        string root = SourceEffectSampleCopy.Create();
+        string previousProjectPath = EngineEnvironment.ProjectPath;
+        try
+        {
+            GpuDeviceHost.Instance.Invoke(() =>
+            {
+                // The catalogue of the project as opened is empty: the effect is added afterwards, as an import does.
+                AssetCatalog.ClearInternal();
+                EngineEnvironment.ProjectPath = root;
+                AssetContentManager manager = EffectSourceLoaderGpuTests.NewManager(GpuDeviceHost.Instance.GraphicsDevice, root);
+                var definitions = new List<Guid>();
+                using var service = new EditorProjectEffectService(() => manager, definitions.Add);
+                service.Reconfigure();
+
+                string cachePath = ProjectEffectCache.GetCachePath(root, "Effects/Ripple.fx");
+                EditorAssetCatalogService.Add(SourceEffectSampleCopy.EffectId, "ripple", "Effects/Ripple.fx");
+                Guid definitionId = Guid.NewGuid();
+                EditorAssetCatalogService.Add(definitionId, "shield", "shield.matdef");
+                PumpUntil(service, () => File.Exists(cachePath));
+
+                Assert.True(File.Exists(cachePath));
+                Assert.Equal(new[] { definitionId }, definitions);
+
+                // A save of the definition file hands it over again.
+                definitions.Clear();
+                File.WriteAllText(Path.Combine(root, "shield.matdef"), "{}");
+                PumpUntil(service, () => definitions.Count > 0);
+                Assert.Equal(definitionId, definitions[0]);
+
+                Assert.True(EditorAssetCatalogService.TryRemoveEntry(SourceEffectSampleCopy.EffectId, out _));
+                File.Delete(cachePath);
+                File.Delete(Path.Combine(root, "Effects", "Ripple.fx"));
+                var until = Environment.TickCount64 + 1000;
+                PumpUntil(service, () => Environment.TickCount64 > until);
+                Assert.False(File.Exists(cachePath));
+            });
+        }
+        finally
+        {
+            AssetCatalog.ClearInternal();
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            Directory.Delete(root, true);
+        }
+    }
+
+    // One editor frame at a time, as the editor calls it, until the condition holds or the time is up.
+    private static void PumpUntil(EditorProjectEffectService service, Func<bool> condition)
+    {
+        long end = Environment.TickCount64 + 30_000;
+        while (!condition() && Environment.TickCount64 < end)
+        {
+            service.ProcessPendingChanges();
+            Thread.Sleep(20);
+        }
+
+        service.ProcessPendingChanges();
+    }
+
     [Theory]
     [InlineData("Effects/Ripple.fx", false)]
     [InlineData("Ripple.fx", false)]
@@ -80,6 +166,7 @@ public class ProjectEffectSetTests
     [InlineData("Effects/Ripple.FXH", true)]
     [InlineData("Effects/Ripple.fx.cfx", false)]
     [InlineData("Effects/Ripple.mgfxc", false)]
+    [InlineData("Materials/Shield.matdef", false)]
     public void TheWatcher_FollowsTheEffectSourcesAndIncludes(string path, bool watched)
     {
         Assert.Equal(watched, EditorProjectEffectService.IsWatchedEffectFile(path));

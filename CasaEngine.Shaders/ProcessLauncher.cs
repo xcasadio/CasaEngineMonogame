@@ -1,4 +1,7 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -20,8 +23,13 @@ public static class ProcessLauncher
     [DllImport("kernel32.dll")]
     private static extern uint GetOEMCP();
 
+    /// <summary>How long a program is waited for once it has started, when the caller gives no limit of its own.</summary>
+    public static readonly TimeSpan DefaultRunTimeout = TimeSpan.FromMinutes(2);
+
+    /// <exception cref="TimeoutException">The program could not be started in time, or did not end within
+    /// <paramref name="runTimeout"/>; it is then stopped with the processes it started.</exception>
     public static int Run(string command, string arguments, out string stdout, out string stderr, string stdin = null,
-        string workingDirectory = null, CancellationToken cancellation = default)
+        string workingDirectory = null, CancellationToken cancellation = default, TimeSpan? runTimeout = null)
     {
         // This particular case is likely to be the most common and thus
         // warrants its own specific error message rather than falling
@@ -51,30 +59,13 @@ public static class ProcessLauncher
             RedirectStandardInput = true,
         };
 
-        // The start is bounded; the compilation itself takes the time it takes.
         using var process = ProcessStarter.Shared.Start(processInfo, cancellation);
 
         // We have to run these in threads, because using ReadToEnd
         // on one stream can deadlock if the other stream's buffer is
         // full.
-        var stdoutThread = new Thread(() =>
-        {
-            var memory = new MemoryStream();
-            process.StandardOutput.BaseStream.CopyTo(memory);
-            var bytes = new byte[memory.Position];
-            memory.Seek(0, SeekOrigin.Begin);
-            memory.Read(bytes, 0, bytes.Length);
-            stdoutTemp = ConsoleEncoding.GetString(bytes);
-        });
-        var stderrThread = new Thread(() =>
-        {
-            var memory = new MemoryStream();
-            process.StandardError.BaseStream.CopyTo(memory);
-            var bytes = new byte[memory.Position];
-            memory.Seek(0, SeekOrigin.Begin);
-            memory.Read(bytes, 0, bytes.Length);
-            stderrTemp = ConsoleEncoding.GetString(bytes);
-        });
+        var stdoutThread = new Thread(() => stdoutTemp = ReadToEnd(process.StandardOutput)) { IsBackground = true };
+        var stderrThread = new Thread(() => stderrTemp = ReadToEnd(process.StandardError)) { IsBackground = true };
 
         stdoutThread.Start();
         stderrThread.Start();
@@ -87,14 +78,50 @@ public static class ProcessLauncher
         // Make sure interactive prompts don't block.
         process.StandardInput.Close();
 
-        process.WaitForExit();
+        var limit = runTimeout ?? DefaultRunTimeout;
+        if (!process.WaitForExit(limit))
+        {
+            Stop(process);
+            throw new TimeoutException(
+                $"'{Path.GetFileName(command)}' did not end in {limit.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture)} s and was stopped.");
+        }
 
-        stdoutThread.Join();
-        stderrThread.Join();
+        // A process the program left behind may keep an output open: what is not read by then is dropped.
+        stdoutThread.Join(ProcessStarter.StopTimeout);
+        stderrThread.Join(ProcessStarter.StopTimeout);
 
         stdout = stdoutTemp;
         stderr = stderrTemp;
 
         return process.ExitCode;
+    }
+
+    private static string ReadToEnd(StreamReader output)
+    {
+        try
+        {
+            var memory = new MemoryStream();
+            output.BaseStream.CopyTo(memory);
+            return ConsoleEncoding.GetString(memory.GetBuffer(), 0, (int)memory.Length);
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
+        {
+            // The program was stopped while its output was read.
+            return string.Empty;
+        }
+    }
+
+    // That process and those it started, through its handle: never by name.
+    private static void Stop(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit(ProcessStarter.StopTimeout);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException)
+        {
+            // It has ended by itself.
+        }
     }
 }

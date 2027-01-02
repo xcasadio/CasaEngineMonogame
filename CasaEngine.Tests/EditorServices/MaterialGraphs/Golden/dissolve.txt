@@ -1,0 +1,66 @@
+// [n0] Number: Dissolved
+float P_amount;
+// [n1] Texture: Base texture
+Texture2D P_base;
+sampler2D S_base = sampler_state { Texture = <P_base>; MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Wrap; AddressV = Wrap; };
+// [n2] Color: Edge color
+float4 P_edge;
+    // [n0] Number: Dissolved
+    float n0 = P_amount;
+    // [n1] Texture: Base texture
+    float4 n1 = tex2D(S_base, input.Uv);
+    // [n2] Color: Edge color
+    float4 n2 = P_edge;
+    // [n3] Noise
+    float n3 = SurfaceNoise(input.Uv * 7.0f);
+    // [n4] Add
+    float n4 = n0 + 0.08f;
+    // [n5] Step
+    float n5 = step(n4, n3);
+    // [n6] Step
+    float n6 = step(n0, n3);
+    // [n7] Subtract
+    float n7 = n6 - n5;
+    // [n8] Multiply
+    float4 n8 = ((float4)n7) * n2;
+    // [n9] Surface
+    output.Color = (n1).rgb;
+    output.Emissive = (n8).rgb;
+    output.OpacityMask = n6;
+---
+{
+  "version": 1,
+  "name": "dissolve",
+  "shader_asset_id": "5d0c1b2a-9f4e-4f3a-8b7c-6d5e4f3a2b10",
+  "surface": "Masked",
+  "two_sided": true,
+  "parameters": [
+    {
+      "key": "amount",
+      "name": "Dissolved",
+      "type": "Float",
+      "shader_parameter": "P_amount",
+      "default": 0.4,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "key": "base",
+      "name": "Base texture",
+      "type": "Texture",
+      "shader_parameter": "P_base"
+    },
+    {
+      "key": "edge",
+      "name": "Edge color",
+      "type": "Color",
+      "shader_parameter": "P_edge",
+      "default": {
+        "r": 255,
+        "g": 140,
+        "b": 40,
+        "a": 255
+      }
+    }
+  ]
+}

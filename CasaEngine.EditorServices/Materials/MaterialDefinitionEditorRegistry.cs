@@ -12,7 +12,11 @@ public sealed class MaterialDefinitionEditorRegistry
         new("Emission", "Emission", 3),
         new("UV", "UV", 4),
         new("Advanced", "Advanced", 5),
+        new(ProjectSectionKey, "Parameters", 6),
     };
+
+    // The settings of a project type are one section, in the order of its file.
+    private const string ProjectSectionKey = "Parameters";
 
     private readonly Dictionary<string, MaterialPropertyDescriptor[]> _descriptorsByDefinitionId =
         new(StringComparer.OrdinalIgnoreCase);
@@ -50,6 +54,15 @@ public sealed class MaterialDefinitionEditorRegistry
         return _sectionsByDefinitionId[MaterialDefinitionRegistry.GetRequiredById(materialDefinitionId).Id];
     }
 
+    /// <summary>Drops the rows built for a type that was read again.</summary>
+    public void Forget(string materialDefinitionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(materialDefinitionId);
+
+        _descriptorsByDefinitionId.Remove(materialDefinitionId);
+        _sectionsByDefinitionId.Remove(materialDefinitionId);
+    }
+
     private static MaterialPropertyDescriptor[] BuildDescriptors(MaterialDefinition definition)
     {
         var descriptors = new MaterialPropertyDescriptor[definition.Properties.Count];
@@ -59,7 +72,7 @@ public sealed class MaterialDefinitionEditorRegistry
             var propertyDefinition = definition.Properties[i];
             descriptors[i] = new MaterialPropertyDescriptor(
                 propertyDefinition,
-                GetCategory(propertyDefinition),
+                definition.Project != null ? ProjectSectionKey : GetCategory(propertyDefinition),
                 GetEditorControlHint(propertyDefinition),
                 i);
         }
