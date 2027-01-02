@@ -255,3 +255,8 @@ Relecture des corrections : le `.materialgraph` est écrit même quand la géné
 - Le plafond de 4096 formes du cache de dessin de MGUI est global (ADR MGUI 0076) : une image qui en demanderait plus viderait le cache en boucle. Un graphe de 60 nœuds en demande 125.
 - Après 4.1, l'auteur essaie et juge. S'il continue, ordre conseillé : ombres (4), éclairage (5), nœud de code (6), modèles animés (7), particules ; un changement chacun.
 - Archivage après son accord.
+
+## Lots 9 et 10 (2027-01-02)
+
+- Fait : un graphe neuf entre au catalogue ; renommé pendant qu'il est ouvert, il s'enregistre dans son nouveau fichier ; Entrée valide un nom du Content Browser ; Ctrl+S remet à jour les fichiers générés d'un graphe non modifié ; « Preview out of date » ; les blocs qu'un agrandissement du panneau fait entrer à l'écran sont dessinés (MGUI) ; exemple commenté ; tutoriel rejoué (étapes 1 à 13 dans l'éditeur, 14 en ligne de commande). Un second fil sur une entrée remplace le premier (décision de l'auteur, `spec.md`).
+- Le test du renommage bloquait le processus de test : 18 tests de la classe du panneau ne tournaient pas alors que le bilan disait « Réussi ». Corrigé ; 1537 tests ciblés sur 1537, passage « Completed ».
