@@ -177,11 +177,12 @@ Tailles : S petite, M moyenne, L grande.
   - Commit : `feat(editor): edit material graphs`
   - Fait le 2027-01-02. Ctrl+Z : test rouge (« Expected 2, Actual 1 »), puis vert ; vu dans l'éditeur, une frappe n'annule que le graphe, le renommage d'entité fait avant reste. La grille et les fils sont atténués. Un graphe renommé, déplacé ou supprimé pendant qu'il est ouvert n'est pas suivi : son enregistrement est refusé. La valeur par défaut d'une entrée non branchée ne s'affiche pas avant 3.3.
   - Non essayé dans l'éditeur : création par le menu du dossier, coller, commentaires, questions après enregistrement et à la fermeture.
-- [ ] ⏳ 3.3 (M) Inspector du nœud choisi et de la surface : valeurs, nom, bornes et défaut d'un réglage, filtrage d'une texture, mode de surface.
+- [x] ✅ 3.3 (M) Inspector du nœud choisi et de la surface : valeurs, nom, bornes et défaut d'un réglage, filtrage d'une texture, mode de surface.
   - Dépend de : 3.2.
   - Tests : une entrée par modification ; texte en cours validé avant d'enregistrer ; renommer garde les valeurs des matériaux.
   - Documentation : `material-graph-editor.md`.
   - Commit : `feat(editor): edit the values of a material graph node`
+  - Fait le 2027-01-02. Sans sélection, l'Inspector montre la surface. La clé d'un réglage est montrée mais ne change jamais. Vu dans l'éditeur : un nom saisi sans Entrée est enregistré par Ctrl+S. La liste « Surface » est tronquée à la largeur par défaut de la colonne. Des bornes qui excluent la valeur par défaut ne sont signalées qu'à l'enregistrement, jusqu'aux erreurs de 3.4.
 - [ ] ⏳ 3.4 (M) Aperçu, Apply, forme de l'aperçu, erreurs sur les nœuds, code généré en lecture seule, compteur et limites, avertissement d'ombre (D9, D10, D13). Apply automatique seulement si 0.2 l'autorise.
   - Dépend de : 3.3.
   - Fichiers : `MaterialGraphPanel.cs`, `MaterialPreviewViewport.cs`, `MaterialAssetInspectorPanel.cs` (forme).

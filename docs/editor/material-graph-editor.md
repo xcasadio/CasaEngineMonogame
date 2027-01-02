@@ -1,10 +1,10 @@
 # Material graph editor
 
 > **Status:** Partial
-> **Verified against:** `08b5b7041` + this change
+> **Verified against:** `c322595c2` + this change
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document of a `.materialgraph` file: opening, creating, wiring and saving a graph, and what a save generates.
-> **Code:** `CasaEngine.Editor/GameEditor.MaterialGraph.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.cs`, `CasaEngine.Editor/Controls/MaterialGraphDocumentMapper.cs`, `CasaEngine.Editor/Controls/MaterialGraphCommandStack.cs`, `CasaEngine.Editor/Controls/MaterialGraphCompatibility.cs`
+> **Code:** `CasaEngine.Editor/GameEditor.MaterialGraph.cs`, `CasaEngine.Editor/Controls/MaterialGraphPanel.cs`, `CasaEngine.Editor/Controls/MaterialGraphInspector.cs`, `CasaEngine.Editor/Controls/MaterialGraphDocumentMapper.cs`, `CasaEngine.Editor/Controls/MaterialGraphCommandStack.cs`, `CasaEngine.Editor/Controls/MaterialGraphCompatibility.cs`
 
 ## Objective
 
@@ -27,7 +27,7 @@ One tab per graph, named after the file, with `*` when it has unsaved changes. T
 
 ## Panels
 
-The Hierarchy and Inspector panels are empty while a graph is the active document.
+The Hierarchy panel is empty. The Inspector shows the values of the selected node, or those of the surface while nothing is selected; with several nodes selected it says how many.
 
 ## Actions
 
@@ -41,7 +41,15 @@ The Hierarchy and Inspector panels are empty while a graph is the active documen
 
 ## Editable properties
 
-Node positions, wires and comments. A new `Number` setting has the default 0 and a new `Color` setting is white. The editor has no screen yet to change the values of a node or the surface mode: they are edited in the file.
+| Node | Rows |
+|---|---|
+| Surface (nothing selected, or the surface node) | `Surface` (the surface mode), `Two sided` |
+| `Number` | `Name`, `Default`, `Minimum`, `Maximum` (empty for none) |
+| `Color` | `Name`, `Default` |
+| `Texture` | `Name`, `Without a texture` (White or Black), `Filter`, `Wrap` |
+| Any node with an input that no wire feeds | Under `Inputs`, the value of that input |
+
+The `Key` of a setting is shown and cannot be changed: materials store their values under it, so renaming a setting keeps them. A new `Number` setting has the default 0 and a new `Color` setting is white. NaN and infinities are refused.
 
 ## Workflow
 
@@ -76,8 +84,7 @@ Each gesture is one entry of the history of the open graph: Ctrl+Z, the Edit men
 
 ## Limitations
 
-- No screen for the values of a node, no preview, no `Apply`, no errors shown on the nodes and no cost counter. They are planned by the `add-material-graph` change.
-- The default value of an unconnected input is not shown.
+- No preview, no `Apply`, no errors shown on the nodes and no cost counter. They are planned by the `add-material-graph` change. Bounds that exclude the default are only reported at the save.
 - A graph renamed, moved or deleted while open is not followed: its save is refused, close it and open it again.
 - No remote command edits a graph.
 - Not checked in the running editor: creation from the folder menu, paste, comments, the questions asked after a save and on close.
@@ -87,6 +94,10 @@ Each gesture is one entry of the history of the open graph: Ctrl+Z, the Edit men
 ![A graph with a Number setting wired to a noise](../images/editor/material-graph-editor-graph.png)
 
 The `Shield` graph of `Projects/MaterialGraphSample` after a `Number` node was wired to a noise and saved. The graph is larger than the tab: part of it is outside the view.
+
+![The Inspector of a Number setting](../images/editor/material-graph-editor-inspector.png)
+
+The `Edge width` setting selected: its name, its key, its default and its bounds.
 
 ## Links
 

@@ -45,12 +45,18 @@ internal sealed class MaterialGraphPanel : IDisposable
         _window = window ?? throw new ArgumentNullException(nameof(window));
         _build = build ?? MaterialGraphBuild.CreateAsync;
         Commands = new MaterialGraphCommandStack(history, context, () => _readOnlyReason != null);
+        Inspector = new MaterialGraphInspector(this, window);
     }
 
     /// <summary>The generated files are written, or the reason they are not is known.</summary>
     public event Action<MaterialGraphPanel, MaterialGraphGeneration> Generated;
 
     public MaterialGraphCommandStack Commands { get; }
+
+    public MaterialGraphInspector Inspector { get; }
+
+    /// <summary>Applies the text being typed in the Inspector, which makes it an unsaved change.</summary>
+    public void CommitPendingEdit() => Inspector.CommitPendingEdit();
 
     public string FullPath { get; private set; }
 
@@ -130,6 +136,7 @@ internal sealed class MaterialGraphPanel : IDisposable
         _readOnlyReason = graph.ReadOnlyReason;
         _document = _mapper.ToDocument(graph);
         _document.Compatibility = new MaterialGraphCompatibility(_mapper);
+        _document.GraphChanged += (_, _) => Inspector.Invalidate();
         if (_view != null)
         {
             _view.Document = _document;
@@ -158,6 +165,7 @@ internal sealed class MaterialGraphPanel : IDisposable
     public bool TrySave(out string errorMessage)
     {
         errorMessage = null;
+        CommitPendingEdit();
         if (_readOnlyReason != null)
         {
             errorMessage = _readOnlyReason;
@@ -208,6 +216,7 @@ internal sealed class MaterialGraphPanel : IDisposable
     /// <summary>Called on the game thread each update: writes what a finished compilation gave.</summary>
     public void Update()
     {
+        Inspector.Update();
         if (_pending is { IsCompleted: true })
         {
             CompleteGeneration();

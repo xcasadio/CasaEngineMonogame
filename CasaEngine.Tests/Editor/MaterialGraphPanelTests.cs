@@ -3,10 +3,13 @@ using CasaEngine.Editor.History;
 using CasaEngine.EditorServices.MaterialGraphs;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials;
+using CasaEngine.Tests.Editor.Inspector;
 using CasaEngine.Tests.EditorServices.MaterialGraphs;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Graph;
+using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
@@ -256,6 +259,107 @@ public sealed class MaterialGraphPanelTests : IDisposable
 
         Assert.Contains("renamed", error);
         Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void EachValueChangedInTheInspector_IsOneEntry_AndUndoingPutsItBack()
+    {
+        var panel = Open(MaterialGraphSamples.Shield());
+        var number = panel.View.Document.Nodes.First(node => node.NodeType == MaterialGraphNodeTypes.Number);
+        panel.Inspector.CreateContent();
+        var states = new List<string> { Text(panel) };
+        void Change<T>(string name, T value)
+        {
+            Assert.True(Property<T>(panel, name).TrySetValue(value));
+            panel.Update();
+            states.Add(Text(panel));
+            Assert.NotEqual(states[^2], states[^1]);
+        }
+
+        // The surface, while nothing is selected.
+        Change("surface", MaterialSurfaceMode.Additive);
+        panel.View.SelectNode(number.Id);
+        panel.Update();
+        Change("name", "Glow strength");
+        Change("default", 2.5f);
+        Change<float?>("min", -1f);
+        Assert.True(Property<float>(panel, "default").TrySetValue(2.5f));
+        Assert.False(Property<float>(panel, "default").TrySetValue(float.NaN));
+
+        for (int i = states.Count - 2; i >= 0; i--)
+        {
+            Assert.True(_history.Undo());
+            panel.Update();
+            Assert.Equal(states[i], Text(panel));
+        }
+
+        Assert.False(_history.CanUndo);
+    }
+
+    [Fact]
+    public void RenamingASetting_ChangesItsTitle_AndKeepsTheKeyMaterialsUse()
+    {
+        var panel = Open(MaterialGraphSamples.Shield());
+        var number = panel.View.Document.Nodes.First(node => node.NodeType == MaterialGraphNodeTypes.Number);
+        string key = number.Properties[MaterialGraphDocumentMapper.KeyProperty];
+        string title = number.Title;
+        panel.Inspector.CreateContent();
+        panel.View.SelectNode(number.Id);
+        panel.Update();
+
+        Assert.True(Property<string>(panel, "name").TrySetValue("Glow strength"));
+
+        Assert.Equal("Glow strength", number.Title);
+        Assert.Equal(key, panel.ToGraph().Nodes.Single(node => node.Id == panel.ToGraphId(number.Id)).Key);
+        Assert.True(Property<string>(panel, "key").IsReadOnly);
+        Assert.True(_history.Undo());
+        Assert.Equal(title, number.Title);
+    }
+
+    [Fact]
+    public void AWiredInput_HasNoRowInTheInspector()
+    {
+        var builder = new MaterialGraphBuilder();
+        builder.Node("n", MaterialGraphNodeTypes.Number);
+        builder.Node("fresnel", MaterialGraphNodeTypes.Fresnel);
+        var panel = Open(builder.Graph);
+        var fresnel = panel.View.Document.Nodes.Single(node => node.NodeType == MaterialGraphNodeTypes.Fresnel);
+        var number = panel.View.Document.Nodes.Single(node => node.NodeType == MaterialGraphNodeTypes.Number);
+        panel.Inspector.CreateContent();
+        panel.View.SelectNode(fresnel.Id);
+        panel.Update();
+        Assert.True(panel.Inspector.Control.Tree.TryFind("inputs/power", out _));
+
+        Assert.True(panel.View.ConnectionController.TryCreateConnection(
+            number.Ports.Single().Id, fresnel.Ports.Single(port => port.Direction == GraphPortDirection.Input).Id));
+        panel.Update();
+
+        Assert.False(panel.Inspector.Control.Tree.TryFind("inputs/power", out _));
+    }
+
+    [Fact]
+    public void ANameStillBeingTyped_IsSaved()
+    {
+        string path = Write(MaterialGraphSamples.Shield(), "Shield.materialgraph");
+        var panel = Load(path);
+        var number = panel.View.Document.Nodes.First(node => node.NodeType == MaterialGraphNodeTypes.Number);
+        panel.Inspector.CreateContent();
+        panel.View.SelectNode(number.Id);
+        panel.Update();
+        var editor = panel.Inspector.Control.Tree.TryFind("setting/name", out var node)
+                     && panel.Inspector.Control.TryGetRow(node, out var row) ? row.Editor : null;
+        Assert.NotNull(editor);
+        InspectorAdoptionAssert.TypeWithoutEnter(editor, "Glow strength");
+
+        Assert.True(panel.TrySave(out string error), error);
+
+        Assert.Contains("Glow strength", File.ReadAllText(path));
+    }
+
+    private static IInspectorProperty<T> Property<T>(MaterialGraphPanel panel, string name)
+    {
+        var row = panel.Inspector.Control.VisibleNodes.Single(node => node.Kind == InspectorNodeKind.Property && node.Name == name);
+        return Assert.IsAssignableFrom<IInspectorProperty<T>>(row.Property);
     }
 
     // The two readers of one key press: the view has the keyboard, and the editor reads it at each update.

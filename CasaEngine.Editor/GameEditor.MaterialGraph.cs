@@ -12,6 +12,7 @@ using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.MaterialGraphs;
 using CasaEngine.Framework.Configuration;
+using MGUI.Core.UI;
 using MGUI.Core.UI.Docking.Controls;
 using MGUI.Core.UI.Docking.DockLayout;
 
@@ -21,6 +22,8 @@ namespace CasaEngine.Editor;
 public partial class GameEditor
 {
     private readonly Dictionary<string, MaterialGraphPanel> _materialGraphPanels = new(StringComparer.Ordinal);
+
+    private EditorDocumentViewHost _materialGraphInspectorView;
 
     private bool TryGetMaterialGraphPanel(string panelId, out MaterialGraphPanel panel)
     {
@@ -82,6 +85,28 @@ public partial class GameEditor
         return true;
     }
 
+    private MGElement GetOrCreateMaterialGraphInspectorContent()
+    {
+        _materialGraphInspectorView ??= new EditorDocumentViewHost(_mainWindow, "No material graph selected.");
+        RefreshMaterialGraphInspector();
+        return _materialGraphInspectorView.CreateContent();
+    }
+
+    private void RefreshMaterialGraphInspector()
+    {
+        var panel = _editorContext.ActiveDocument?.Payload as MaterialGraphPanel;
+        _materialGraphInspectorView?.Show(panel == null ? null : panel.Inspector.CreateContent);
+    }
+
+    private void CommitMaterialGraphEdits()
+    {
+        // Null on the editor the tests build without running its initializers.
+        foreach (var panel in _materialGraphPanels?.Values ?? Enumerable.Empty<MaterialGraphPanel>())
+        {
+            panel.CommitPendingEdit();
+        }
+    }
+
     private void ActivateMaterialGraphDocument(string panelId, MaterialGraphPanel panel)
     {
         _editorContext.SetActiveDocument(new EditorDocumentContext(
@@ -115,6 +140,7 @@ public partial class GameEditor
 
     private bool TrySaveMaterialGraphDocument(string panelId, MaterialGraphPanel panel)
     {
+        panel.CommitPendingEdit();
         if (!_editorDirtyState.IsDirty(MaterialGraphContext(panelId)))
         {
             return true;
@@ -142,7 +168,12 @@ public partial class GameEditor
 
     private EditorSavableDocument CreateMaterialGraphSavableDocument(string panelId, MaterialGraphPanel panel)
         => new(panelId, "Material Graph", Path.GetFileNameWithoutExtension(panel.FullPath),
-            () => _editorDirtyState.IsDirty(MaterialGraphContext(panelId)),
+            () =>
+            {
+                // Closing or quitting asks about the text still being typed too.
+                panel.CommitPendingEdit();
+                return _editorDirtyState.IsDirty(MaterialGraphContext(panelId));
+            },
             () => TrySaveMaterialGraphDocument(panelId, panel));
 
     private void UpdateMaterialGraphs()

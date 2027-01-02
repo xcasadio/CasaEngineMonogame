@@ -2271,6 +2271,15 @@ public partial class GameEditor : Game, IObservableUpdate
             _inspectorPanelHost.Register(new ContextualPanelDefinition
             {
                 Role = EditorPanelRole.Inspector,
+                DocumentKind = EditorDocumentKind.MaterialGraph,
+                Title = "Inspector",
+                ContentFactory = GetOrCreateMaterialGraphInspectorContent,
+                Refresh = _ => RefreshMaterialGraphInspector(),
+            });
+
+            _inspectorPanelHost.Register(new ContextualPanelDefinition
+            {
+                Role = EditorPanelRole.Inspector,
                 DocumentKind = EditorDocumentKind.VisualEffect,
                 Title = "Inspector",
                 ContentFactory = GetOrCreateVisualEffectInspectorContent,
@@ -4542,6 +4551,7 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         _entityDetailsPanel?.CommitPendingName();
         _entityAssetInspectorPanel?.CommitPendingName();
+        CommitMaterialGraphEdits();
     }
 
     private static void LogDocumentsAbandonedByAutomatedExit(IReadOnlyList<string> titles)
