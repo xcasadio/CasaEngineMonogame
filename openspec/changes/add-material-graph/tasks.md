@@ -141,10 +141,20 @@ Tailles : S petite, M moyenne, L grande.
   - Tests : matériau, valeur par objet, bornes resserrées après la lecture ; un avertissement par matériau et par réglage. Seuls les réglages `Float` ont des bornes.
   - Documentation : `material-definitions.md`.
   - Commit : `fix(materials): clamp an out of bounds value instead of ignoring it`
-- [ ] ⏳ 3.0 (M) MGUI, avant l'écran des nœuds (O1) : garder dans l'élément la forme intérieure et la découpe arrondie, ne rien calculer pour un pinceau nul, dessiner le bord de `MGRectangle` sans créer de pinceau, borner le cache global de `MGBoxGeometryBuilder`.
+- [x] ✅ 3.0 (M) MGUI, avant l'écran des nœuds (O1) : garder dans l'élément la forme intérieure et la découpe arrondie, ne rien calculer pour un pinceau nul, dessiner le bord de `MGRectangle` sans créer de pinceau, borner le cache global de `MGBoxGeometryBuilder`.
   - D'abord mesurer que le cache grossit quand la vue se déplace. Rendu identique au pixel près. Puis remesurer 30 et 60 nœuds en Release : 0 octet au repos, 2 ms et 4 ms ; seuil manqué : arrêt et chiffres.
   - Tests : MGUI ; cache borné, 0 octet, mêmes pixels.
   - Commit : MGUI (branche dédiée, ADR MGUI 0076 si une décision le demande), puis `chore(mgui): update the box geometry cache`
+  - Fait le 2027-01-02 : MGUI `f3dab6a8` (branche `perf/graph-draw-allocations`), ADR MGUI 0076. Le cache grossissait bien : de 65 à 11 327 entrées (30 nœuds) et de 125 à 23 143 (60 nœuds) après 200 pas de déplacement ; il est maintenant vidé à 4096. Deux causes d'allocation s'ajoutaient à celles de la relecture : `MGOverlayPanel` retriait ses enfants à chaque dessin (976 octets même sans nœud).
+  - Éditeur en Release, mêmes machine et panneau d'essai qu'en 0.3 (panneau temporaire, non livré), autres lots actifs :
+
+    | Nœuds | Octets par image au repos, avant → après | Temps par image, médiane après (étendue des relevés) | Seuil |
+    | --- | --- | --- | --- |
+    | 30 | 119 776 → 0 | 1,9 ms (1,7 à 2,8) | 2 ms |
+    | 60 | 238 576 → 0 | 3,9 ms (3,4 à 4,9) | 4 ms |
+
+  - Le temps n'a pas changé : en alternant les deux binaires, avant et après se recouvrent. Les seuils tiennent en médiane, avec très peu de marge, et un relevé sous charge est monté à 7 ms. Rendu identique au pixel près à 30 et à 60 nœuds (0 pixel différent).
+  - Tests : MGUI 6008 réussis (trois passages), éditeur, Content Browser et UI de CasaEngine 5974 réussis, les deux solutions construites.
 
 - [ ] ⏳ 3.1 (M) Ajouter à MGUI les quatre points de D11, et les correctifs trouvés en 0.3. Commit dans le sous-module, puis mise à jour de la référence.
   - Dépend de : 0.3, 2.5, 3.0.
