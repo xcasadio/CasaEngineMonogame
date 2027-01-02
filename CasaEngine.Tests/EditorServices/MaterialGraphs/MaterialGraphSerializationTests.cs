@@ -112,6 +112,20 @@ public sealed class MaterialGraphSerializationTests
         Assert.Equal(graph.ReadOnlyReason, refusal.Message);
     }
 
+    // A newer engine may write what this one cannot read: the file still opens, and says its version.
+    [Theory]
+    [InlineData("\"surface\": \"Opaque\"", "\"surface\": \"Glass\"")]
+    [InlineData("\"two_sided\": false", "\"two_sided\": \"back\", \"lighting\": 1")]
+    [InlineData("\"links\":", "\"comments\": [ { \"id\": \"c\", \"text\": \"n\" } ], \"links\":")]
+    [InlineData("\"position\": [1, 2]", "\"position\": [1, 2], \"inputs\": { \"a\": \"time\" }")]
+    public void ANewerFile_OpensReadOnly_WhateverItHolds(string search, string replacement)
+    {
+        var graph = MaterialGraphJsonSerializer.Load(
+            Minimal.Replace("\"version\": 1", "\"version\": 2").Replace(search, replacement), "new.materialgraph");
+
+        Assert.Contains("version 2", graph.ReadOnlyReason);
+    }
+
     [Theory]
     [InlineData("{ \"version\": 1,", "{ \"version\": ", "(the whole file)")]
     [InlineData("\"version\": 1", "\"version\": \"1\"", "version")]
@@ -124,7 +138,16 @@ public sealed class MaterialGraphSerializationTests
     [InlineData("\"position\": [1, 2]", "\"position\": [1, 2], \"default\": 1", "nodes[1].default")]
     [InlineData("\"type\": \"time\"", "\"type\": \"surface\"", "nodes")]
     [InlineData("\"from\": \"t\"", "\"from\": \"gone\"", "links[0].from")]
-    [InlineData("\"input\": \"opacity\"", "\"port\": \"opacity\"", "links[0].input")]
+    [InlineData(", \"input\": \"opacity\"", "", "links[0].input")]
+    [InlineData("\"input\": \"opacity\"", "\"port\": \"opacity\"", "links[0].port")]
+    [InlineData("\"two_sided\": false", "\"two_sidded\": false", "two_sidded")]
+    [InlineData("\"position\": [1, 2]", "\"position\": [1, 2], \"colour\": 1", "nodes[1].colour")]
+    [InlineData("\"input\": \"opacity\"", "\"input\": \"opacity\", \"width\": 2", "links[0].width")]
+    [InlineData("\"links\":", "\"comments\": [ { \"id\": \"c\", \"text\": \"n\", \"position\": [0, 0], \"size\": [1, 1], \"tint\": 0 } ], \"links\":", "comments[0].tint")]
+    [InlineData("\"position\": [1, 2]", "\"position\": [1, 2], \"inputs\": { \"a\": NaN }", "nodes[1].inputs.a")]
+    [InlineData("\"position\": [1, 2]", "\"position\": [1, 2], \"inputs\": { \"a\": 1e300 }", "nodes[1].inputs.a")]
+    [InlineData("\"position\": [1, 2]", "\"position\": [1, 2], \"inputs\": { \"a\": { \"x\": 0, \"y\": Infinity } }", "nodes[1].inputs.a")]
+    [InlineData("\"type\": \"time\"", "\"type\": \"number\", \"default\": NaN", "nodes[1].default")]
     public void AFileWithAMistake_IsRefusedAndTheMessageNamesTheFileAndTheField(string search, string replacement, string field)
     {
         var exception = Assert.Throws<InvalidDataException>(

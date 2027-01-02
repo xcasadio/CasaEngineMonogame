@@ -293,6 +293,6 @@ public sealed partial class MaterialGraphValidation
 
     private void Warn(string node, string port, string message) => _problems.Add(new MaterialGraphProblem(node, port, message, false));
 
-    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]{0,63}$")]
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]{0,63}\\z")]
     private static partial Regex KeyPattern();
 }

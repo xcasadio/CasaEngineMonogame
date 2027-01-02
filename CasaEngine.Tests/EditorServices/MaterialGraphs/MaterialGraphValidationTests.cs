@@ -120,6 +120,7 @@ public sealed class MaterialGraphValidationTests
     [InlineData("1a", "a")]
     [InlineData("two words", "a")]
     [InlineData("A", "a")]
+    [InlineData("tint\n", "other")]
     public void AKeyThatIsNotANameOfCodeOrIsTwice_IsRefused(string first, string second)
     {
         var builder = new MaterialGraphBuilder();
